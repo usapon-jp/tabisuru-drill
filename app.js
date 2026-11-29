@@ -11,8 +11,16 @@
 
   // ---- 保存（プロフィール方式。1台で最大3人）----
   const KEY2 = 'tabisuru-drill-v2', MAXP = 3;
-  const PCOLORS = ['#e8a24a', '#e58b8b', '#7fb0d6', '#8fbf86', '#b79bd6'];
-  const PCOLOR_NAMES = ['オレンジ', 'ピンク', 'みずいろ', 'みどり', 'むらさき'];
+  // 以前のプロフィールに保存された色の値を選択肢のキーとして使う。
+  const PROFILE_PALETTE = {
+    '#e8a24a': { name: 'ラムネ', color: '#bde2ee' },
+    '#e58b8b': { name: 'さくら', color: '#f3ccd8' },
+    '#7fb0d6': { name: 'あじさい', color: '#cad1f5' },
+    '#8fbf86': { name: 'ミント', color: '#c4e3d5' },
+    '#b79bd6': { name: 'すみれ', color: '#dfcdef' },
+    beige: { name: 'きなり', color: '#f1e2ce' }
+  };
+  const PCOLORS = Object.keys(PROFILE_PALETTE);
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, avatar: Avatar.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
   const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.avatar = Avatar.clean(p.avatar, o.unit); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
@@ -137,7 +145,10 @@
 
   const header = (cls, title, back, chip, deco) => `<div class="hd ${cls}">${deco || ''}<button class="back" data-go="${back}" aria-label="もどる">‹</button><span class="ttl">${title}</span>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>`;
 
-  const profilePortrait = (profile, size = '') => Avatar.portrait(profile.avatar, PCOLORS.includes(profile.color) ? profile.color : PCOLORS[0], size);
+  const profilePortrait = (profile, size = '') => {
+    const color = PCOLORS.includes(profile.color) ? profile.color : PCOLORS[0];
+    return Avatar.portrait(profile.avatar, PROFILE_PALETTE[color].color, size);
+  };
   function home() {
     run = null;
     coverDay = syncVisit();
@@ -411,7 +422,7 @@
       ${profilePortrait({ avatar: d.mode === 'edit' ? st.avatar : Avatar.clean(), color: d.color }, 'portrait-setup')}
       <h1>${first ? 'はじめまして！' : d.mode === 'add' ? 'あたらしい人' : 'へんしゅう'}</h1>
       <label class="fld">なまえ<input id="pname" maxlength="8" autocomplete="off" value="${esc(d.name)}" placeholder="ひらがなでOK"></label>
-      <div class="fld"><span id="profile-color-label">アイコンの背景色</span><div class="colors" role="group" aria-labelledby="profile-color-label">${PCOLORS.map((c, i) => `<button data-pcolor="${c}" style="background:${c}" class="${d.color === c ? 'on' : ''}" aria-label="${PCOLOR_NAMES[i]}" aria-pressed="${d.color === c}"></button>`).join('')}</div></div>
+      <div class="fld"><span id="profile-color-label">アイコンの背景色</span><div class="colors" role="group" aria-labelledby="profile-color-label">${Object.entries(PROFILE_PALETTE).map(([key, swatch]) => `<button data-pcolor="${key}" style="background:${swatch.color}" class="${d.color === key ? 'on' : ''}" title="${swatch.name}" aria-label="${swatch.name}" aria-pressed="${d.color === key}"></button>`).join('')}</div></div>
       <div class="fld">学年<div class="gbtns"><button data-pgrade="e" class="${d.grade === 'e' ? 'on' : ''}">小学生</button><button data-pgrade="j" class="${d.grade === 'j' ? 'on' : ''}">中学生</button></div></div>
       <div id="suerr" class="suerr" aria-live="polite"></div>
       <button class="go" data-psave>${first ? 'はじめる' : 'きめた'} ›</button>
