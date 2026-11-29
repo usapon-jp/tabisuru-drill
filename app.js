@@ -3,6 +3,7 @@
     const SET_SIZE = 5, PASS = 4, UNIT_MAX = 6;
   const Q = window.PD_QUESTIONS, LV = window.PD_LEVELS, SUB = window.PD_SUBJECTS, A = window.PD_ART;
   const J = window.PD_JOURNEY;
+  const Avatar = window.PD_AVATAR;
   const byId = Object.fromEntries(Q.map((q) => [q.id, q]));
   const $ = (s) => document.querySelector(s);
   const main = $('#main'), dialog = $('#dialog');
@@ -12,8 +13,8 @@
   const KEY2 = 'tabisuru-drill-v2', MAXP = 3;
   const PCOLORS = ['#e8a24a', '#e58b8b', '#7fb0d6', '#8fbf86', '#b79bd6'];
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
-  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, avatar: Avatar.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.avatar = Avatar.clean(p.avatar, o.unit); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
   let root = { v: 2, active: null, profiles: {} }, st = null, isNew = false;
   try { const r = JSON.parse(localStorage.getItem(KEY2)); if (r && r.profiles && Object.keys(r.profiles).length) { root = r; for (const k of Object.keys(root.profiles)) root.profiles[k] = clean(root.profiles[k]); } } catch (e) {}
   if (!Object.keys(root.profiles).length) {
@@ -126,12 +127,13 @@
 
   const header = (cls, title, back, chip, deco) => `<div class="hd ${cls}">${deco || ''}<button class="back" data-go="${back}" aria-label="もどる">‹</button><span class="ttl">${title}</span>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>`;
 
+  const profilePortrait = (profile) => Avatar.portrait(profile.avatar, PCOLORS.includes(profile.color) ? profile.color : PCOLORS[0]);
   function home() {
     run = null;
     coverDay = syncVisit();
     const revN = st.review.filter((id) => byId[id]).length;
     main.innerHTML = `
-      <div class="hero">${img('home_hero', '', 'たびするドリル')}<span class="cover-spark spark-left" aria-hidden="true">✦</span><span class="cover-spark spark-right" aria-hidden="true">✧</span><button class="who" data-nav="profile" aria-label="プロフィール"><i style="background:${st.color}"></i>${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
+      <div class="hero">${img('home_hero', '', 'たびするドリル')}<span class="cover-spark spark-left" aria-hidden="true">✦</span><span class="cover-spark spark-right" aria-hidden="true">✧</span><button class="who" data-nav="profile" aria-label="プロフィール">${profilePortrait(st)}${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
       <div class="stack">
         <button class="pill sci" data-start="sci"><span class="ic">${img('ic_sci')}</span><span class="tx">理科<small>いまの段階：${stageLabel('sci')}</small></span><span class="chev">›</span></button>
         ${contLabel() ? `<div class="split"><button class="pill soc" data-cont><span class="ic">${img('ic_soc')}</span><span class="tx">▶ 社会 つづき<small>${esc(contLabel())}</small></span></button><button class="pill soc more" data-go="soc"><span class="tx">えらぶ<span class="chev">›</span></span></button></div>` : `<button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev">›</span></button>`}
@@ -223,7 +225,7 @@
     if (!items.length) return home();
     const key = today();
     run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null,
-      studyStarted: null, trophiesBefore: J.earned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
+      studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
     go('quiz');
   }
   // 同じ段階でも毎回ちがう問題が出るように、前回まちがえた問題（最大2問）と、しばらく出ていない問題を混ぜる
@@ -287,14 +289,16 @@
     run.locked = true; stopListen(); stopSpeak();
     const q = run.items[run.i], chosen = run.order[k], ok = chosen === q.a;
     buzz(ok); beep(ok);
+    const outfit = ok ? Avatar.correct(st.avatar, q.id) : '';
+    if (outfit) run.outfitsEarned.push(outfit);
     if (!run.retry) {
       J.answer(st, today(), ok);
       if (ok) {
         run.ok++; run.starsGot++; st.stars++; st.review = st.review.filter((id) => id !== q.id);
         if (q.era) { const f = G().flatMap((g) => g.units).filter((u) => u.ids.includes(q.id)); f.forEach((u) => { const e = st.unit[u.id] = st.unit[u.id] || { right: [], pass: false }; if (!e.right.includes(q.id)) e.right.push(q.id); }); }
       } else { run.wrong.push(q.id); if (!st.review.includes(q.id)) st.review.push(q.id); }
-      save();
     }
+    if (!run.retry || outfit) save();
     run.last = { q, ok, retried: run.retry };
     go('feedback');
   }
@@ -334,6 +338,10 @@
       const f = findUnit(r.unitId), need = Math.ceil(n * 0.75), e = st.unit[r.unitId] = st.unit[r.unitId] || { right: [], pass: false };
       if (r.ok >= need) { const first = !e.pass; e.pass = true; msg = first ? `🎉 「${f.u.name}」クリア！ ★` : `「${f.u.name}」をまた突破！`; }
       else msg = `あと${need - r.ok}問で「${f.u.name}」クリアです。解説を読んで、もう一度挑戦しよう。`;
+      if (e.pass) {
+        const outfit = Avatar.passed(st.avatar, r.unitId);
+        if (outfit) r.outfitsEarned.push(outfit);
+      }
       const nu = r.ok >= need ? nextUnit() : null; again = nu && nu.u.id !== r.unitId ? `<button class="go" data-seq>つぎの単元へ ›</button><button class="go y" data-unit="${r.unitId}">もう一度</button>` : `<button class="go" data-unit="${r.unitId}">もう一度 ›</button>`;
     } else if (r.mode === 'weak') { msg = r.wrong.length ? 'にがて問題は、くり返すと身につくよ。まちがえた問題は復習にたまりました。' : 'にがて問題をぜんぶ正解！すごい！'; again = '<button class="go" data-weak>もう一度 ›</button>'; }
     else if (r.mode === 'hmix' || r.mode === 'gmix') { msg = r.wrong.length ? 'まちがえた問題は復習にたまりました。' : 'おまかせ、ぜんぶ正解！すごい！'; again = `<button class="go" data-${r.mode}>もう一度おまかせ ›</button>`; }
@@ -343,7 +351,7 @@
     save();
     const newTrophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const questReward = J.hasSeal(st.journey[key]) && (r.questBefore.key !== key || !r.questBefore.earned);
-    const rewards = `${questReward ? '<li>★ クエストシールをゲット！</li>' : ''}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}`;
+    const rewards = `${questReward ? '<li>★ クエストシールをゲット！</li>' : ''}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
     const revN = st.review.filter((id) => byId[id]).length;
     const toList = r.mode === 'unit' ? `<button class="go y" data-group="${findUnit(r.unitId).g.key}">単元いちらん</button>` : r.mode === 'weak' || r.mode === 'hmix' || r.mode === 'gmix' || (r.mode === 'stage' && r.s === 'soc') ? '<button class="go y" data-go="soc">社会へ</button>' : '';
     main.innerHTML = `<div class="res">
@@ -373,7 +381,7 @@
     draft = draft && arg === undefined ? draft : { mode: (arg && arg.mode) || 'new', name: (arg && arg.name) || '', color: (arg && arg.color) || PCOLORS[0], grade: (arg && arg.grade) || 'e' };
     const d = draft, first = d.mode === 'new';
     main.innerHTML = `<div class="setup">
-      ${first ? '<img class="su-img" src="img/h_wave.png" alt="">' : `<button class="back" data-pcancel aria-label="もどる">‹</button>`}
+      ${first ? Avatar.portrait(st.avatar, '', 'portrait-setup') : `<button class="back" data-pcancel aria-label="もどる">‹</button>`}
       <h1>${first ? 'はじめまして！' : d.mode === 'add' ? 'あたらしい人' : 'へんしゅう'}</h1>
       <label class="fld">なまえ<input id="pname" maxlength="8" autocomplete="off" value="${esc(d.name)}" placeholder="ひらがなでOK"></label>
       <div class="fld">いろ<div class="colors">${PCOLORS.map((c) => `<button data-pcolor="${c}" style="background:${c}" class="${d.color === c ? 'on' : ''}" aria-label="いろ"></button>`).join('')}</div></div>
@@ -385,14 +393,30 @@
   function profileDialog() {
     const ps = Object.values(root.profiles);
     dialog.innerHTML = `<h2>だれが遊ぶ？</h2>
-      <div class="plist">${ps.map((p) => `<button class="prof ${p.id === st.id ? 'on' : ''}" data-prof="${p.id}"><i style="background:${p.color}"></i><span>${esc(p.name || 'なまえ')}<small>${gname(p.grade)} ★${p.stars}</small></span>${p.id === st.id ? '<b>✓</b>' : ''}</button>`).join('')}</div>
+      <div class="plist">${ps.map((p) => `<button class="prof ${p.id === st.id ? 'on' : ''}" data-prof="${p.id}">${profilePortrait(p)}<span>${esc(p.name || 'なまえ')}<small>${gname(p.grade)} ★${p.stars}</small></span>${p.id === st.id ? '<b>✓</b>' : ''}</button>`).join('')}</div>
       <div class="acts" style="flex-direction:column">
         ${ps.length < MAXP ? '<button class="go y" data-pnew>＋ あたらしい人</button>' : ''}
+        <button class="go y" data-outfit-open="">埴輪をきせかえる</button>
         <button class="go y" data-pedit>✎ いまの人をへんしゅう</button>
         <button class="go y" data-ptrans>きろくのコピー・よみこみ</button>
         <button class="go" data-close>とじる</button></div>`;
     dialog.showModal ? dialog.showModal() : dialog.setAttribute('open', '');
   }
+  let outfitDraft = null;
+  function renderOutfits() {
+    dialog.innerHTML = Avatar.picker(st, outfitDraft);
+  }
+  function openOutfits(key) {
+    outfitDraft = { ...st.avatar, outfit: Avatar.knownLook(key) ? key : st.avatar.outfit };
+    renderOutfits();
+    dialog.setAttribute('aria-labelledby', 'outfit-title');
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector('[data-try-outfit][aria-pressed="true"]').focus();
+  }
+  dialog.addEventListener('close', () => {
+    outfitDraft = null;
+    dialog.removeAttribute('aria-labelledby');
+  });
   const encode = () => { const { id, ...p } = st; return 'TD1.' + btoa(unescape(encodeURIComponent(JSON.stringify(p)))); };
   function transferDialog(msg) {
     dialog.innerHTML = `<h2>きろくのコピー・よみこみ</h2>
@@ -413,6 +437,23 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
+    if ('outfitOpen' in d) return openOutfits(d.outfitOpen);
+    if (outfitDraft && (Avatar.knownLook(d.tryOutfit) || Avatar.knownScarf(d.tryScarf))) {
+      if (d.tryOutfit) outfitDraft.outfit = d.tryOutfit;
+      else outfitDraft.scarf = d.tryScarf;
+      renderOutfits();
+      dialog.querySelector(d.tryOutfit ? '[data-try-outfit][aria-pressed="true"]' : '[data-try-scarf][aria-pressed="true"]').focus();
+      return;
+    }
+    if ('applyOutfit' in d && outfitDraft && Avatar.owns(st.avatar, outfitDraft.outfit)) {
+      Object.assign(st.avatar, { outfit: outfitDraft.outfit, scarf: outfitDraft.scarf });
+      save();
+      closeDlg();
+      const badge = $('.who .haniwa-portrait');
+      if (badge) badge.outerHTML = profilePortrait(st);
+      $('.who')?.focus({ preventScroll: true });
+      return;
+    }
     if (d.prof) return switchTo(d.prof);
     if ('pnew' in d) { closeDlg(); draft = null; return go('setup', { mode: 'add', color: PCOLORS[Object.keys(root.profiles).length % PCOLORS.length] }); }
     if ('pedit' in d) { closeDlg(); draft = null; return go('setup', { mode: 'edit', name: st.name, color: st.color, grade: st.grade }); }

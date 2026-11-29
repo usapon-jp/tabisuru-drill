@@ -140,7 +140,7 @@ input{width:24px;height:24px;accent-color:#c98a4a}
 .grade button.on{background:#fbe4a9}
 
 .who{position:absolute;left:12px;top:12px;min-height:40px;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border:2px solid #7a5a3c;border-radius:999px;background:#fffaf0cc;color:#4a3626;font-size:15px;font-weight:900;max-width:60%}
-.who i{width:18px;height:18px;border-radius:50%;border:2px solid #7a5a3c;flex:none}.who b{font-size:12px}
+.who b{font-size:12px}
 .split{display:flex;gap:8px}.split .pill{flex:1}.split .pill.more{flex:none;width:92px;justify-content:center}.split .pill.more .tx{display:flex;align-items:center;gap:2px}
 .tabs{display:flex;margin:10px 16px 4px;border:2px solid #7a5a3c;border-radius:999px;overflow:hidden;background:#fffaf0}
 .tabs button{flex:1;min-height:44px;font-size:16px;font-weight:900;color:#7a5a3c;background:transparent}.tabs button.on{background:#fbe4a9}
@@ -152,7 +152,7 @@ input{width:24px;height:24px;accent-color:#c98a4a}
 .gbtns{display:flex;gap:10px}.gbtns button{flex:1;min-height:54px;font-size:18px;font-weight:900;border:2px solid #7a5a3c;border-radius:18px;background:#fffaf0;color:#4a3626}.gbtns button.on{background:#fbe4a9}
 .suerr{min-height:20px;color:#b3453a;font-size:13px;text-align:center}
 .plist{display:flex;flex-direction:column;gap:8px;margin:8px 0}.prof{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border:2px solid #7a5a3c;border-radius:18px;background:#fffaf0;text-align:left;font-size:17px;font-weight:900;color:#4a3626}.prof.on{background:#fbe4a9}
-.prof i{width:22px;height:22px;border-radius:50%;border:2px solid #7a5a3c;flex:none}.prof span{flex:1}.prof small{display:block;font-size:12px;font-weight:500}
+.prof span{flex:1}.prof small{display:block;font-size:12px;font-weight:500}
 .fld input{width:100%;box-sizing:border-box;min-height:52px}.fld{align-items:stretch}.fld>:first-child{text-align:left}
 .split .pill .ic{display:none}.split .pill.more{width:84px;padding:8px 8px}.split .pill.more .tx{white-space:nowrap;font-size:20px}.split .pill:not(.more) .tx{text-align:center}
 dialog .acts[style*="column"]{align-items:stretch}dialog .acts .go{white-space:nowrap}
@@ -291,3 +291,67 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .tour-actions button{flex:1;justify-content:center;margin:0;min-height:46px;padding:4px 9px;font-size:15px}
 .tour-actions :disabled{opacity:.4}
 @media(prefers-reduced-motion:reduce){.cover-spark{display:none}}
+
+/* プロフィールの埴輪と旅のおみやげ */
+.haniwa-portrait{
+  display:inline-block;
+  position:relative;
+  width:34px;
+  aspect-ratio:1;
+  flex:none;
+  overflow:hidden;
+  border-radius:50%;
+  background:color-mix(in srgb,var(--avatar-bg,#f5e7c9) 60%,var(--paper));
+  container-type:inline-size;
+}
+.haniwa-portrait img{width:100%;height:100%;object-fit:contain}
+.prof .haniwa-portrait{flex:none}
+.who{min-height:44px;padding-left:5px}
+.haniwa-portrait.portrait-setup{display:block;width:108px;margin:0 auto;background:none}
+.haniwa-portrait.portrait-large{display:block;width:min(142px,100%);margin:0 auto}
+.haniwa-portrait.portrait-option{display:block;width:min(52px,100%);margin:0 auto}
+.haniwa-scarf{
+  position:absolute;
+  z-index:1;
+  top:var(--scarf-top,46%);
+  left:var(--scarf-left,27%);
+  width:var(--scarf-width,46%);
+  height:10%;
+  border-radius:23% 21% 44% 42% / 35% 30% 63% 62%;
+  border:max(1px,1.2cqi) solid var(--scarf-edge);
+  transform:rotate(-5deg);
+  background:linear-gradient(177deg,var(--scarf-light),var(--scarf-color) 60%,var(--scarf-shade));
+  box-shadow:0 .9cqi 0 #58362822;
+  pointer-events:none;
+}
+.haniwa-scarf::after{
+  content:"";
+  position:absolute;
+  top:45%;
+  left:15%;
+  width:27%;
+  height:125%;
+  border-radius:22% 19% 19% 20%;
+  border:max(1px,1cqi) solid var(--scarf-edge);
+  transform:rotate(8deg);
+  background:linear-gradient(92deg,var(--scarf-light),var(--scarf-color) 60%,var(--scarf-shade));
+}
+.scarf-red{--scarf-light:#e69170;--scarf-color:#ca674b;--scarf-shade:#b1543f;--scarf-edge:#814935}
+.scarf-green{--scarf-light:#b7cb88;--scarf-color:#86a563;--scarf-shade:#6c884e;--scarf-edge:#596e3d}
+.outfit-sprout{--scarf-top:55%;--scarf-left:24%;--scarf-width:50%}
+.outfit-heian{--scarf-top:41%;--scarf-left:25%;--scarf-width:41%}
+.outfit-picker h2{text-align:center;margin:0}
+.outfit-preview{padding-top:8px}
+.outfit-selected{min-height:48px;margin:4px 0 6px;text-align:center}
+.outfit-selected small{display:block;color:var(--ink2);font-size:12px}
+.outfit-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.outfit-options button{min-width:0;padding:6px 3px;border:1.5px solid #d9bf9a;border-radius:15px;font-size:12px;font-weight:900;line-height:1.45}
+.outfit-options button > span:not(.haniwa-portrait),.outfit-options small{display:block}
+.outfit-options small{font-weight:500;color:var(--ink2)}
+.outfit-options button[aria-pressed="true"],.outfit-scarves button[aria-pressed="true"]{background:#fbe4a9;border-color:var(--line)}
+.outfit-scarves{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:10px 0}
+.outfit-scarves strong{font-size:13px;margin-inline-end:auto}
+.outfit-scarves .tool{padding-inline:10px;font-size:12px}
+.outfit-actions .go{min-height:44px}
+.outfit-actions .go:disabled{opacity:.45}
+.result-rewards .link{min-height:44px;padding:2px 4px;color:#735029;font-size:14px}
