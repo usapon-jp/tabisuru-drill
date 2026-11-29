@@ -16,7 +16,7 @@ img{display:block;max-width:100%}
 .gear{position:absolute;right:12px;top:12px;z-index:3;width:42px;height:42px;border-radius:50%;background:#fffaf0cc;border:2px solid var(--line);display:grid;place-items:center;font-size:19px}
 /* ホーム */
 .hero{position:relative}
-.hero img{width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%);mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%)}
+.hero img{width:100%;height:auto;aspect-ratio:358 / 338;-webkit-mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%);mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%)}
 .stack{display:flex;flex-direction:column;gap:12px;padding:0 20px;margin-top:-8px;position:relative}
 .pill{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:70px;border:2.5px solid var(--line);border-radius:36px 32px 38px 30px/32px 38px 30px 36px;padding:8px 18px 8px 10px;font-weight:900;font-size:28px;letter-spacing:.14em;box-shadow:0 4px 0 #cdb08a;text-align:left;transition:transform .08s,box-shadow .08s}
 .pill:active{transform:translateY(4px);box-shadow:0 0 0 #cdb08a}
@@ -167,3 +167,127 @@ dialog .acts{padding:0}dialog .acts .go{white-space:normal;font-size:17px;paddin
   mask-image:radial-gradient(ellipse 65% 60% at 50% 40%,#000 65%,transparent);
 }
 .su-img{-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+
+/* 表紙の小さな光 */
+.cover-spark{
+  position:absolute;
+  color:#f1ad48;
+  font-size:23px;
+  line-height:1;
+  text-shadow:0 0 5px #fff8d5;
+  opacity:0;
+  pointer-events:none;
+  animation:cover-spark 1.9s ease-in-out 2;
+}
+body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
+.spark-left{left:24%;top:58%}
+.spark-right{left:78%;top:59%;font-size:18px;animation-delay:.45s}
+@keyframes cover-spark{
+  0%,100%{opacity:0;transform:translateY(4px) scale(.75)}
+  45%,65%{opacity:.9;transform:translateY(-3px) scale(1.06)}
+}
+.foot{align-items:center}
+.foot button{padding:0;font-size:inherit;min-height:44px}
+
+/* きょうのクエスト・たびの手帳 */
+.journey-card{
+  margin:14px 18px 0;
+  padding:12px 14px;
+  border:2px solid #d9bf9a;
+  border-radius:var(--r);
+  background:var(--paper);
+  box-shadow:0 3px 0 #ead7bb;
+}
+.daily-card{margin:16px 20px 0}
+.journey-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.journey-head h2{font-size:18px;margin:0;font-weight:900}
+.journey-head > span{font-size:12px;color:var(--ink2);font-weight:900;white-space:nowrap}
+.quest-list,.trophy-list,.result-rewards{padding:0;margin:6px 0 0;list-style:none}
+.quest-list li,.trophy-list li{
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:center;
+  gap:8px;
+  min-height:33px;
+  border-bottom:1px dashed var(--shade);
+  font-size:14px;
+}
+.quest-list li > span:first-child{width:16px;text-align:center}
+.quest-list strong{font-size:12px;white-space:nowrap}
+.quest-list .quest-done{color:#4d6b3e}
+.daily-note,.calendar-legend{margin:6px 0;font-size:12px;color:var(--ink2)}
+.journey-links{display:flex;gap:8px;flex-wrap:wrap}
+.journey-links .tool{flex:1;padding-inline:8px;white-space:nowrap}
+.calendar .journey-head .tool{padding:0;width:44px;font-size:22px}
+.calendar button:disabled{opacity:.38}
+.calendar-login{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  padding:6px 8px;
+  background:#e9ebcf;
+  border-radius:14px;
+  margin:10px 0;
+  font-size:13px;
+}
+.calendar-login strong{white-space:nowrap}
+.calendar-grid{display:grid;gap:3px;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.calendar-grid > span{font-size:12px;color:var(--ink2)}
+.calendar-grid button{min-height:44px;border:1px solid transparent;border-radius:12px;font-size:13px;line-height:1.2}
+.calendar-grid button[aria-pressed="true"]{border-color:#bd915c;background:#fff1cb;font-weight:900}
+.calendar-grid small{display:block;height:15px;font-size:12px;color:#a97624}
+.calendar-day{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px dashed var(--shade);padding-top:6px;font-size:13px}
+.trophy-list li{min-height:50px;gap:10px}
+.trophy-list li:last-child{border-bottom:0}
+.trophy-list small{display:block;font-size:12px;color:var(--ink2)}
+.trophy-list li > span:last-child{font-size:12px;white-space:nowrap}
+.trophy-icon{display:grid;place-items:center;width:34px;height:34px;background:#f4e8d5;color:var(--ink2);border-radius:50%;font-size:18px}
+.earned .trophy-icon{background:#fae4ac}
+.result-rewards{margin:10px 0;color:#705125;font-weight:900;font-size:14px}
+
+/* はじめてガイド */
+.cover-tour{
+  position:fixed;
+  inset:0;
+  margin:0;
+  width:100%;
+  height:100%;
+  max-width:none;
+  max-height:none;
+  padding:0;
+  border:0;
+  background:transparent;
+  border-radius:0;
+  box-shadow:none;
+  overflow:hidden;
+}
+.cover-tour::backdrop{background:transparent}
+.tour-spot{
+  position:fixed;
+  border:3px solid #edbd55;
+  border-radius:27px;
+  box-shadow:0 0 0 200vmax rgba(62,43,31,.60);
+  pointer-events:none;
+}
+.tour-card{
+  position:absolute;
+  width:min(360px,calc(100% - 32px));
+  left:50%;
+  bottom:max(16px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  background:var(--paper);
+  border:2px solid var(--line);
+  border-radius:var(--r);
+  box-shadow:0 4px 0 #715137;
+  padding:9px 13px 13px;
+}
+.tour-card.tour-above{top:max(16px,env(safe-area-inset-top));bottom:auto}
+.tour-control{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tour-count{font-size:13px;color:var(--ink2);font-weight:900}
+.tour-card h2{margin:1px 0 3px;font-size:21px}
+.tour-card p{margin:0 0 9px;font-size:15px}
+.tour-actions{display:flex;gap:8px}
+.tour-actions button{flex:1;justify-content:center;margin:0;min-height:46px;padding:4px 9px;font-size:15px}
+.tour-actions :disabled{opacity:.4}
+@media(prefers-reduced-motion:reduce){.cover-spark{display:none}}

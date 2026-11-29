@@ -2,6 +2,7 @@
   'use strict';
     const SET_SIZE = 5, PASS = 4, UNIT_MAX = 6;
   const Q = window.PD_QUESTIONS, LV = window.PD_LEVELS, SUB = window.PD_SUBJECTS, A = window.PD_ART;
+  const J = window.PD_JOURNEY;
   const byId = Object.fromEntries(Q.map((q) => [q.id, q]));
   const $ = (s) => document.querySelector(s);
   const main = $('#main'), dialog = $('#dialog');
@@ -11,8 +12,8 @@
   const KEY2 = 'tabisuru-drill-v2', MAXP = 3;
   const PCOLORS = ['#e8a24a', '#e58b8b', '#7fb0d6', '#8fbf86', '#b79bd6'];
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
-  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
   let root = { v: 2, active: null, profiles: {} }, st = null, isNew = false;
   try { const r = JSON.parse(localStorage.getItem(KEY2)); if (r && r.profiles && Object.keys(r.profiles).length) { root = r; for (const k of Object.keys(root.profiles)) root.profiles[k] = clean(root.profiles[k]); } } catch (e) {}
   if (!Object.keys(root.profiles).length) {
@@ -104,15 +105,33 @@
 
   // ---- 画面の遷移 ----
   let run = null, view = 'home', viewArg = null;
-  const go = (name, arg) => { stopSpeak(); stopListen(); view = name; viewArg = arg; window.scrollTo(0, 0); ({ home, soc, units, quiz, feedback, result, records, setup })[name](arg); };
+  const today = () => J.dayKey(new Date());
+  const syncVisit = () => { const key = today(); if (J.visit(st, key)) save(); return key; };
+  let coverDay = '';
+  let journeyPage = 'calendar', journeyMonth = '', journeyDay = '';
+  function flushStudy() {
+    if (!run || run.studyStarted === null) return;
+    if (J.study(st, run.studyStarted, Date.now())) save();
+    run.studyStarted = null;
+  }
+  function trackStudy() {
+    if (run && ['quiz', 'feedback'].includes(view) && !document.hidden) run.studyStarted = Date.now();
+  }
+  const go = (name, arg) => {
+    flushStudy();
+    stopSpeak(); stopListen(); view = name; viewArg = arg; window.scrollTo(0, 0);
+    ({ home, soc, units, quiz, feedback, result, records, setup, journey })[name](arg);
+    trackStudy();
+  };
 
   const header = (cls, title, back, chip, deco) => `<div class="hd ${cls}">${deco || ''}<button class="back" data-go="${back}" aria-label="もどる">‹</button><span class="ttl">${title}</span>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>`;
 
   function home() {
     run = null;
+    coverDay = syncVisit();
     const revN = st.review.filter((id) => byId[id]).length;
     main.innerHTML = `
-      <div class="hero">${img('home_hero', '', 'たびするドリル')}<button class="who" data-nav="profile" aria-label="プロフィール"><i style="background:${st.color}"></i>${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
+      <div class="hero">${img('home_hero', '', 'たびするドリル')}<span class="cover-spark spark-left" aria-hidden="true">✦</span><span class="cover-spark spark-right" aria-hidden="true">✧</span><button class="who" data-nav="profile" aria-label="プロフィール"><i style="background:${st.color}"></i>${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
       <div class="stack">
         <button class="pill sci" data-start="sci"><span class="ic">${img('ic_sci')}</span><span class="tx">理科<small>いまの段階：${stageLabel('sci')}</small></span><span class="chev">›</span></button>
         ${contLabel() ? `<div class="split"><button class="pill soc" data-cont><span class="ic">${img('ic_soc')}</span><span class="tx">▶ 社会 つづき<small>${esc(contLabel())}</small></span></button><button class="pill soc more" data-go="soc"><span class="tx">えらぶ<span class="chev">›</span></span></button></div>` : `<button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev">›</span></button>`}
@@ -121,7 +140,32 @@
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
         <button class="pill f" data-review ${revN ? '' : 'disabled style="opacity:.6"'}><span class="ic">${img('ic_fuku')}</span><span class="tx">復習${revN ? '' : ''}</span></button>
       </div>
-      <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
+      ${J.home(st, coverDay)}
+      <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<button class="link" data-tour-open>はじめてガイド</button><a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
+  }
+
+  function openTutorial() {
+    window.PD_TUTORIAL.open(() => {
+      if (st.tourPending) {
+        delete st.tourPending;
+        save();
+      }
+      if (coverDay !== today()) home();
+    });
+  }
+
+  function journey(page) {
+    if (page) {
+      journeyPage = page;
+      journeyDay = syncVisit();
+      journeyMonth = journeyDay.slice(0, 7);
+    }
+    main.innerHTML = `${header('soc', '🍃 たびの手帳', 'home')}
+      <div class="tabs" aria-label="たびの手帳">
+        <button data-journey="calendar" class="${journeyPage === 'calendar' ? 'on' : ''}" aria-pressed="${journeyPage === 'calendar'}">カレンダー</button>
+        <button data-journey="trophies" class="${journeyPage === 'trophies' ? 'on' : ''}" aria-pressed="${journeyPage === 'trophies'}">トロフィー</button>
+      </div>
+      ${journeyPage === 'calendar' ? J.calendar(st, today(), journeyMonth, journeyDay) : J.trophies(st)}`;
   }
 
   // ---- 社会の「つづき」・おまかせ ----
@@ -177,7 +221,9 @@
   // ---- 出題 ----
   function start(s, mode, items, unitId) {
     if (!items.length) return home();
-    run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null };
+    const key = today();
+    run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null,
+      studyStarted: null, trophiesBefore: J.earned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
     go('quiz');
   }
   // 同じ段階でも毎回ちがう問題が出るように、前回まちがえた問題（最大2問）と、しばらく出ていない問題を混ぜる
@@ -242,6 +288,7 @@
     const q = run.items[run.i], chosen = run.order[k], ok = chosen === q.a;
     buzz(ok); beep(ok);
     if (!run.retry) {
+      J.answer(st, today(), ok);
       if (ok) {
         run.ok++; run.starsGot++; st.stars++; st.review = st.review.filter((id) => id !== q.id);
         if (q.era) { const f = G().flatMap((g) => g.units).filter((u) => u.ids.includes(q.id)); f.forEach((u) => { const e = st.unit[u.id] = st.unit[u.id] || { right: [], pass: false }; if (!e.right.includes(q.id)) e.right.push(q.id); }); }
@@ -279,18 +326,24 @@
     const r = run, n = r.items.length, perfect = r.ok === n && n > 0;
     let msg = '', again = '';
     if (r.mode === 'stage') {
-      if (r.ok >= PASS && st.lv[r.s] < LV.length - 1) { st.lv[r.s]++; save(); msg = `🎉 進級！ 「${stageLabel(r.s)}」に進みます。`; }
+      if (r.ok >= PASS && st.lv[r.s] < LV.length - 1) { st.lv[r.s]++; msg = `🎉 進級！ 「${stageLabel(r.s)}」に進みます。`; }
       else if (r.ok >= PASS) msg = '🏆 最高の段階をクリア！ このまま挑戦をくり返せます。';
       else msg = `あと${PASS - r.ok}問で進級です。解説を読んで、もう一度挑戦しよう。`;
       again = `<button class="go" data-start="${r.s}">もう一度 ›</button>`;
     } else if (r.mode === 'unit') {
       const f = findUnit(r.unitId), need = Math.ceil(n * 0.75), e = st.unit[r.unitId] = st.unit[r.unitId] || { right: [], pass: false };
-      if (r.ok >= need) { const first = !e.pass; e.pass = true; save(); msg = first ? `🎉 「${f.u.name}」クリア！ ★` : `「${f.u.name}」をまた突破！`; }
+      if (r.ok >= need) { const first = !e.pass; e.pass = true; msg = first ? `🎉 「${f.u.name}」クリア！ ★` : `「${f.u.name}」をまた突破！`; }
       else msg = `あと${need - r.ok}問で「${f.u.name}」クリアです。解説を読んで、もう一度挑戦しよう。`;
       const nu = r.ok >= need ? nextUnit() : null; again = nu && nu.u.id !== r.unitId ? `<button class="go" data-seq>つぎの単元へ ›</button><button class="go y" data-unit="${r.unitId}">もう一度</button>` : `<button class="go" data-unit="${r.unitId}">もう一度 ›</button>`;
     } else if (r.mode === 'weak') { msg = r.wrong.length ? 'にがて問題は、くり返すと身につくよ。まちがえた問題は復習にたまりました。' : 'にがて問題をぜんぶ正解！すごい！'; again = '<button class="go" data-weak>もう一度 ›</button>'; }
     else if (r.mode === 'hmix' || r.mode === 'gmix') { msg = r.wrong.length ? 'まちがえた問題は復習にたまりました。' : 'おまかせ、ぜんぶ正解！すごい！'; again = `<button class="go" data-${r.mode}>もう一度おまかせ ›</button>`; }
     else msg = r.wrong.length ? 'まだ復習が必要な問題が残っています。' : '復習した問題はぜんぶ正解！';
+    const key = today();
+    J.record(st, key, r);
+    save();
+    const newTrophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
+    const questReward = J.hasSeal(st.journey[key]) && (r.questBefore.key !== key || !r.questBefore.earned);
+    const rewards = `${questReward ? '<li>★ クエストシールをゲット！</li>' : ''}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}`;
     const revN = st.review.filter((id) => byId[id]).length;
     const toList = r.mode === 'unit' ? `<button class="go y" data-group="${findUnit(r.unitId).g.key}">単元いちらん</button>` : r.mode === 'weak' || r.mode === 'hmix' || r.mode === 'gmix' || (r.mode === 'stage' && r.s === 'soc') ? '<button class="go y" data-go="soc">社会へ</button>' : '';
     main.innerHTML = `<div class="res">
@@ -298,6 +351,7 @@
       <h2>${perfect ? '✨ ぜんぶ せいかい！ ✨' : '結果'}</h2>
       <div class="paper"><div class="metrics"><div><b>${r.ok} / ${n}</b><small>正解</small></div><div><b>★ ${r.starsGot}</b><small>今回の星</small></div><div><b>★ ${st.stars}</b><small>ぜんぶの星</small></div></div></div>
       <div class="note">${msg}</div>
+      ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
       <div class="acts">${again}${revN ? `<button class="go y" data-review>復習 ${revN}問</button>` : ''}${toList}<button class="go y" data-go="home">表紙へ</button></div></div>`;
     beep(r.ok >= Math.ceil(n * 0.75) ? 'clear' : 'ng');
   }
@@ -373,7 +427,10 @@
       if (dr.mode === 'new') { Object.assign(st, { name, color: dr.color, grade: dr.grade }); isNew = false; }
       else if (dr.mode === 'add') { const p = pdef(name, dr.grade, dr.color); p.settings = { ...st.settings }; root.profiles[p.id] = p; st = p; }
       else { const ch = st.grade !== dr.grade; if (ch && !confirm('学年をかえると、理科・社会のステップが はじめからになります。よろしいですか？')) { draft = dr; return; } Object.assign(st, { name, color: dr.color, grade: dr.grade }); if (ch) { st.lv = { sci: 0, soc: 0 }; st.lastUnit = null; st.last = null; } }
-      socTab = null; save(); return go('home');
+      if (dr.mode !== 'edit') st.tourPending = true;
+      socTab = null; save(); go('home');
+      if (st.tourPending) openTutorial();
+      return;
     }
     if ('pdel' in d) { if (confirm(`「${st.name}」のプロフィールときろくを消します。よろしいですか？`)) { delete root.profiles[st.id]; draft = null; return switchTo(Object.keys(root.profiles)[0]); } return; }
     if ('pcopy' in d) { const ta = $('#tcode'); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} try { navigator.clipboard && navigator.clipboard.writeText(ta.value); ok = true; } catch (er) {} $('#tmsg').textContent = ok ? 'コピーしました。ほかの端末の「よみこむ」に貼りつけてね。' : '文字を長押しして、コピーしてね。'; return; }
@@ -443,6 +500,26 @@
     if (st.settings.bgm) bgmStart();
     if (d.pick === undefined && !t.hasAttribute('data-set')) beep('tick');
     if ('quit' in d) { let ok = true; try { ok = confirm('ここまでの問題をやめて、表紙にもどりますか？'); } catch (e) {} if (ok) { stopSpeak(); stopListen(); go('home'); } return; }
+    if ('tourOpen' in d) return openTutorial();
+    if (d.journey) {
+      go('journey', d.journey);
+      main.querySelector('.tabs [aria-pressed="true"]').focus({ preventScroll: true });
+      return;
+    }
+    if (d.journeyMonth) {
+      const [year, month] = journeyMonth.split('-').map(Number);
+      journeyMonth = J.monthKey(new Date(year, month - 1 + Number(d.journeyMonth), 1));
+      journeyDay = journeyMonth === today().slice(0, 7) ? today() : journeyMonth + '-01';
+      journey();
+      (main.querySelector(`[data-journey-month="${d.journeyMonth}"]:not(:disabled)`) || main.querySelector('[data-journey-month="-1"]')).focus();
+      return;
+    }
+    if (d.journeyDay) {
+      journeyDay = d.journeyDay;
+      journey();
+      main.querySelector('[data-journey-day][aria-pressed="true"]').focus({ preventScroll: true });
+      return;
+    }
     if (d.go) return go(d.go === 'unit' ? 'units' : d.go, d.go === 'unit' && run && run.unitId ? findUnit(run.unitId).g.key : undefined);
     if (d.nav === 'settings') return settings();
     if (d.nav === 'profile') return profileDialog();
@@ -462,12 +539,25 @@
     if (t.hasAttribute('data-reread')) return readQuestion();
     if (t.hasAttribute('data-voice')) return voice();
     if (t.hasAttribute('data-close')) return dialog.close ? dialog.close() : dialog.removeAttribute('open');
-    if (t.hasAttribute('data-reset') && confirm('集めた星・進度・復習をリセットします。よろしいですか？')) { Object.assign(st, { lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, last: null, lastUnit: null }); save(); go('home'); }
+    if (t.hasAttribute('data-reset') && confirm('集めた星・進度・復習・たびの手帳をリセットします。よろしいですか？')) { Object.assign(st, { lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, last: null, lastUnit: null }); save(); go('home'); }
   });
   dialog.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; st.settings[k] = e.target.checked; save(); if (!e.target.checked && k === 'speak') stopSpeak(); if (e.target.checked && k === 'sound') beep('ok'); if (k === 'bgm') { e.target.checked ? bgmStart() : bgmStop(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopSpeak(); stopListen(); bgmStop(); } else if (st.settings.bgm) bgmStart(); });
   window.addEventListener('pagehide', () => { stopSpeak(); stopListen(); });
 
-  if (isNew) go('setup'); else go('home');
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushStudy();
+    else {
+      trackStudy();
+      if (view === 'home' && coverDay !== today() && !document.querySelector('.cover-tour[open]')) home();
+      if (view === 'journey') { syncVisit(); journey(); }
+    }
+  });
+  window.addEventListener('pagehide', flushStudy);
+  if (isNew) go('setup');
+  else {
+    go('home');
+    if (st.tourPending) openTutorial();
+  }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
