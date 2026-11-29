@@ -237,7 +237,16 @@
     const resumeLabel = contLabel();
     const revN = st.review.filter((id) => byId[id]).length;
     main.innerHTML = `
-      <div class="hero">${img('home_hero_refined', '', 'たびするドリル')}<span class="cover-spark spark-left" aria-hidden="true">✦</span><span class="cover-spark spark-right" aria-hidden="true">✧</span><button class="who" data-nav="profile" aria-label="プロフィール">${profilePortrait(st)}${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
+      <div class="hero">
+        <div class="hero-art">
+          ${img('home_hero_background', 'hero-backdrop', 'たびするドリル')}
+          ${Avatar.portrait({ outfit: 'plain', scarf: 'red' }, '', 'portrait-cover')}
+        </div>
+        <span class="cover-spark spark-left" aria-hidden="true">✦</span>
+        <span class="cover-spark spark-right" aria-hidden="true">✧</span>
+        <button class="who" data-nav="profile" aria-label="プロフィール">${profilePortrait(st)}${esc(st.name || 'なまえ')}<b>▾</b></button>
+        <button class="gear" data-nav="settings" aria-label="設定">⚙</button>
+      </div>
       <div class="stack">
         <button class="pill sci" data-start="sci"><span class="ic">${img('ic_sci')}</span><span class="tx">理科<small>いまの段階：${stageLabel('sci')}</small></span><span class="chev">›</span></button>
         <div class="home-subject">

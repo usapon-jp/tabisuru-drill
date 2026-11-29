@@ -18,7 +18,24 @@ img{display:block;max-width:100%}
 .gear{position:absolute;right:12px;top:12px;z-index:3;width:42px;height:42px;border-radius:50%;background:#fffaf0cc;border:2px solid var(--line);display:grid;place-items:center;font-size:19px}
 /* ホーム */
 .hero{position:relative}
-.hero > img{width:100%;height:auto;aspect-ratio:358 / 338;-webkit-mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%);mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%)}
+.hero-art{
+  position:relative;
+  aspect-ratio:358 / 338;
+  overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 87%,rgba(0,0,0,.85) 92%,transparent);
+  mask-image:linear-gradient(#000 87%,rgba(0,0,0,.85) 92%,transparent);
+}
+.hero-backdrop{width:100%;height:100%;object-fit:contain}
+.hero-art .portrait-cover{
+  position:absolute;
+  top:62%;
+  left:13%;
+  width:50%;
+  border-radius:0;
+  background:none;
+  pointer-events:none;
+  --scarf-top:42%;
+}
 .stack{display:flex;flex-direction:column;gap:12px;padding:0 20px;margin-top:-8px;position:relative}
 .pill{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:70px;border:2.5px solid var(--line);border-radius:36px 32px 38px 30px/32px 38px 30px 36px;padding:8px 18px 8px 10px;font-weight:900;font-size:28px;letter-spacing:.14em;box-shadow:0 4px 0 #cdb08a;text-align:left;transition:transform .08s,box-shadow .08s}
 .pill:active{transform:translateY(4px);box-shadow:0 0 0 #cdb08a}
