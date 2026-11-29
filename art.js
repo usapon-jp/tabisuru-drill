@@ -53,12 +53,28 @@
     'soc-0-1': 'geo', 'soc-0-2': 'geo', 'soc-0-3': 'geo', 'soc-0-4': 'geo', 'soc-1-1': 'geo', 'soc-1-5': 'geo', 'soc-2-1': 'geo', 'soc-2-2': 'geo', 'soc-2-4': 'geo', 'soc-2-5': 'geo', 'soc-3-1': 'geo', 'soc-3-2': 'geo', 'soc-3-4': 'geo',
     'soc-0-5': 'civ', 'soc-1-4': 'civ', 'soc-3-5': 'civ'
   };
-  // 答えの手がかりになる場合は、時代固有の絵の代わりに風景を使う。
-  const noHint = { 'his-edo-1': 'azuchi', 'his-meiji-2': 'geo', 'his-meiji-8': 'geo', 'his-showa-8': 'geo' };
-  const paintedEras = new Set(['meiji', 'taisho', 'showa', 'heisei']);
-  const sceneOf = (key) => paintedEras.has(key)
+  // 時代の前後を誤解させる絵、別の地域を連想させる絵、答えの手がかりになる絵を避ける。
+  const landscapeQuestions = new Set([
+    'j-kodai1-1', 'his-asuka-5', 'j-chusei2-1', 'j-chusei2-3',
+    'j-kinsei1-2', 'his-edo-1',
+    'his-meiji-2', 'his-meiji-8',
+    'his-taisho-1', 'his-taisho-7', 'his-taisho-9', 'j-kindai2-1',
+    'his-showa-1', 'his-showa-2', 'his-showa-3', 'his-showa-4', 'his-showa-5', 'his-showa-6', 'his-showa-7', 'his-showa-8',
+    'j-kindai2-3', 'j-kindai2-4', 'j-gendai1-1', 'j-gendai1-2',
+    'his-heisei-1', 'his-heisei-2', 'his-heisei-3',
+    'j-gendai2-1', 'j-gendai2-2', 'j-gendai2-3', 'j-gendai2-4'
+  ]);
+  const paintedScenes = new Set(['landscape', 'meiji', 'taisho', 'showa', 'heisei']);
+  const sceneOf = (key) => paintedScenes.has(key)
     ? `<img class="era-art" src="img/qs_${key}.png" alt="" decoding="async">`
     : `<svg viewBox="0 0 360 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${scenes[key] || scenes.geo}</svg>`;
-  const scene = (q) => sceneOf(q.s === 'sci' ? 'sci' : (noHint[q.id] || q.era || era[q.id] || 'geo'));
+  function scene(q) {
+    if (q.s === 'sci') return sceneOf('sci');
+    if (landscapeQuestions.has(q.id)) return sceneOf('landscape');
+    const key = q.era || era[q.id] || 'geo';
+    return key === 'edo' || key === 'azuchi'
+      ? '<img src="img/q_scene.png" alt="" decoding="async">'
+      : sceneOf(key);
+  }
   window.PD_ART = { haniwa, rabbit, snowScene, scene, sceneOf, scenes };
 })();

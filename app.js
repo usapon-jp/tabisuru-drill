@@ -328,7 +328,7 @@
       body = `<button class="row hi" data-start="soc"><span class="ic" style="width:60px;font-size:30px">▶</span><span class="nm">ステップ学習<small>${stageLabel('soc')}の段階</small></span><span class="chev">›</span></button>
         <button class="row hi" data-gmix><span class="ic" style="width:60px;font-size:30px">🎲</span><span class="nm">おまかせ<small>いまの段階までの問題から${UNIT_MAX}問</small></span><span class="chev">›</span></button>`;
     }
-    main.innerHTML = `${header('soc', '📖 社会', 'home', '', img('hd2', 'deco'))}${tabs}<div class="list">${body}</div>`;
+    main.innerHTML = `${header('soc', '📖 社会', 'home', '', st.grade === 'j' && socTab === 'his' ? '' : img('hd2', 'deco'))}${tabs}<div class="list">${body}</div>`;
   }
 
   function units(key) {
@@ -340,7 +340,7 @@
       const n = unitQs(u).length, ok = unitRight(u).size;
       return `<button class="unit" data-unit="${u.id}"><span class="ic">${ic}</span><span class="nm">${u.name}<small>${ok} / ${n}問せいかい</small></span>${starHtml(starsOf(u))}</button>`;
     }).join('');
-    const bottom = g.key === 'edo' ? `<div class="btm">${img('edo_bottom')}</div>` : `<div class="btm" aria-hidden="true"><div class="scene">${A.sceneOf(g.units[0].scene || g.scene)}</div></div>`;
+    const bottom = g.key === 'edo' ? `<div class="btm">${img('edo_bottom')}</div>` : `<div class="btm" aria-hidden="true"><div class="scene">${A.sceneOf(g.scene || g.units[0].scene)}</div></div>`;
     main.innerHTML = `<div class="hd" style="background:${g.color}">${deco}<button class="back" data-go="soc" data-history-back aria-label="もどる">‹</button><span class="ttl">${g.name}</span></div>
       <div class="list" style="gap:10px">${us}</div>${bottom}`;
   }
@@ -379,12 +379,6 @@
   const startWeak = () => start('soc', 'weak', shuffle(Q.filter((q) => inGrade(q) && q.era && q.weak)).slice(0, SET_SIZE));
   const startUnit = (id) => { const f = findUnit(id); if (!f) return; st.lastUnit = id; st.last = { t: 'seq' }; save(); start('soc', 'unit', unitSet(f.u), id); };
 
-  function sceneFor(q) {
-    if (q.s === 'sci') return A.scene(q);
-    if (q.era === 'edo' || q.era === 'azuchi' || q.id === 'his-edo-1') return img('q_scene');
-    return A.scene(q);
-  }
-
   function quiz() {
     const q = run.items[run.i];
     run.locked = false; run.order = shuffle([0, 1, 2]);
@@ -395,7 +389,7 @@
     main.innerHTML = `${header(q.s, `${q.s === 'soc' ? '📖' : '🔎'} ${SUB[q.s].name}`, back, chip)}
       <div class="route"><span class="fl">🚩</span><div class="dots">${dots}</div><span class="cnt">${run.i + 1}/${n}</span></div>
       <div class="bubble">${q.img ? `<img class="qimg" src="${esc(q.img)}" alt="${esc(q.imgAlt || '')}">` : ''}<h2 id="qtext" class="${q.q.length > 48 ? 'long' : q.q.length > 26 ? 'mid' : ''}">${esc(q.q)}</h2></div>
-      ${q.img ? '' : `<div class="scene" aria-hidden="true">${sceneFor(q)}</div>`}
+      ${q.img ? '' : `<div class="scene" aria-hidden="true">${A.scene(q)}</div>`}
       <div class="choices" id="choices">${run.order.map((o, k) => `<button class="ch c${k}" data-pick="${k}"><b>${k + 1}</b><span>${esc(q.c[o])}</span></button>`).join('')}</div>
       <div id="fb" aria-live="polite"></div>
       <div class="tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}</div>
@@ -438,7 +432,7 @@
       <div class="ch-img ${ok ? 'hop' : 'lie'}">${ok ? img('h_happy') + pieces : img('h_lie')}</div>
       <div class="say">${ok ? '' : `<b>正解は ${esc(ans)} だよ。</b><br>`}${esc(q.e)}</div>
       <div class="acts">${ok || retried ? '' : '<button class="go y" data-retry>↻ もう一度とく</button>'}<button class="go" data-next>${last ? '結果を見る' : 'つぎの問題へ'} ›</button></div>
-      <div class="btm">${img(ok ? 'ok_bottom' : 'ng_bottom')}</div></div>`;
+      <div class="btm" aria-hidden="true"><div class="scene">${A.scene(q)}</div></div></div>`;
     if (st.settings.speak) speak((ok ? '正解。' : `不正解。正解は${ans}。`) + q.e);
     $('[data-next]').focus();
   }

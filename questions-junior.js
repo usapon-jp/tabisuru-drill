@@ -151,10 +151,10 @@
   window.PD_QUESTIONS = window.PD_QUESTIONS.concat(stage, hist.map(({ _u, ...q }) => q));
   const ids = (u) => hist.filter((q) => q._u === u).map((q) => q.id);
   window.PD_GROUPS_J = [
-    { key: 'j-kodai', name: '古代', color: '#e3ebc6', icon: 'r1', units: [{ id: 'j-kodai1', name: '国のはじまりと改新', ids: ids('j-kodai1'), scene: 'asuka' }, { id: 'j-kodai2', name: '律令国家と貴族', ids: ids('j-kodai2'), scene: 'heian' }] },
+    { key: 'j-kodai', name: '古代', color: '#e3ebc6', icon: 'r1', scene: 'landscape', units: [{ id: 'j-kodai1', name: '国のはじまりと改新', ids: ids('j-kodai1'), scene: 'landscape' }, { id: 'j-kodai2', name: '律令国家と貴族', ids: ids('j-kodai2'), scene: 'heian' }] },
     { key: 'j-chusei', name: '中世', color: '#fbe3b0', icon: 'r4', units: [{ id: 'j-chusei1', name: '鎌倉幕府と武士', ids: ids('j-chusei1'), scene: 'kamakura' }, { id: 'j-chusei2', name: '室町と戦乱', ids: ids('j-chusei2'), scene: 'muromachi' }] },
     { key: 'j-kinsei', name: '近世', color: '#e5d9e6', icon: 'r6', units: [{ id: 'j-kinsei1', name: '天下統一と幕府', ids: ids('j-kinsei1'), scene: 'azuchi' }, { id: 'j-kinsei2', name: '改革と開国', ids: ids('j-kinsei2'), scene: 'edo' }] },
-    { key: 'j-kindai', name: '近代', color: '#dbe8c8', icon: 'r7', units: [{ id: 'j-kindai1', name: '明治の国づくり', ids: ids('j-kindai1'), scene: 'meiji' }, { id: 'j-kindai2', name: '大戦と恐慌', ids: ids('j-kindai2'), scene: 'taisho' }] },
-    { key: 'j-gendai', name: '現代', color: '#d3e2ea', scene: 'showa', units: [{ id: 'j-gendai1', name: '戦後の日本', ids: ids('j-gendai1'), scene: 'showa' }, { id: 'j-gendai2', name: '冷戦後の世界', ids: ids('j-gendai2'), scene: 'heisei' }] }
+    { key: 'j-kindai', name: '近代', color: '#dbe8c8', icon: 'r7', units: [{ id: 'j-kindai1', name: '明治の国づくり', ids: ids('j-kindai1'), scene: 'meiji' }, { id: 'j-kindai2', name: '大戦と恐慌', ids: ids('j-kindai2'), scene: 'landscape' }] },
+    { key: 'j-gendai', name: '現代', color: '#d3e2ea', scene: 'showa', units: [{ id: 'j-gendai1', name: '戦後の日本', ids: ids('j-gendai1'), scene: 'showa' }, { id: 'j-gendai2', name: '冷戦後の世界', ids: ids('j-gendai2'), scene: 'landscape' }] }
   ];
 })();
