@@ -59,7 +59,7 @@ img{display:block;max-width:100%}
 .route .cnt{flex:none;margin-left:16px;font-weight:900;font-size:15px}
 .bubble{position:relative;margin:12px 16px 0;padding:22px 22px 18px;background:#fffdf5;border:3px solid #ecd9bb;border-radius:46px 38px 50px 40px/40px 48px 38px 46px;text-align:center;box-shadow:0 2px 0 #f4e5cc}
 .bubble h2{margin:0;font-size:25px;line-height:1.55;letter-spacing:.06em;font-weight:900}
-.bubble .qimg{max-height:170px;margin:0 auto 12px;border-radius:16px;border:2px solid #ecd9bb}
+.bubble .qimg{max-height:min(160px,19vh);max-width:100%;margin:0 auto 8px;border-radius:16px;border:2px solid #ecd9bb}
 .scene{margin:-4px 16px 6px;height:84px;position:relative;overflow:hidden;border-radius:18px;-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
 .scene svg,.scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
 .scene svg{filter:url(#wobble)}
@@ -69,11 +69,11 @@ img{display:block;max-width:100%}
 .ch b{flex:none;display:grid;place-items:center;width:28px;height:28px;border:2px solid #7a5a3c;border-radius:50%;font-size:14px;background:#fffaf0}
 .ch.c0{background:#fbe4a9}.ch.c1{background:#cfdde6}.ch.c2{background:#fbdec8}
 .tools{display:flex;gap:10px;justify-content:center;padding:10px 20px 0;flex-wrap:wrap}
-.tool{border:2px solid #cfb48f;border-radius:999px;background:#fffaf0;padding:4px 16px;font-size:14px;font-weight:700}
+.tool{min-height:44px;border:2px solid #cfb48f;border-radius:999px;background:#fffaf0;padding:4px 16px;font-size:14px;font-weight:700}
 .msg{margin:10px 20px 0;padding:8px 14px;border:2px dashed #cfb48f;border-radius:16px;background:#fffdf5;font-size:14px}
 .corner{display:flex;align-items:flex-end;justify-content:space-between;padding:10px 20px 0}
 .corner img{width:88px}
-.quit{font-size:13px;color:var(--ink2);text-decoration:underline dotted;padding:8px}
+.quit{min-height:44px;font-size:13px;color:var(--ink2);text-decoration:underline dotted;padding:8px}
 /* せいかい／ざんねん */
 .fb{text-align:center;padding:6px 14px 0}
 .fb .rib{display:block;width:min(100%,380px);margin:0 auto}

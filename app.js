@@ -20,16 +20,25 @@
   // ---- 効果音・振動・読み上げ ----
   let actx;
   // iPhoneのマナー（消音）スイッチでも鳴らすため、最初のタップで「再生用」の音声セッションにする
-  let unlocked = false;
+  let unlocked = false, keep = null;
   const unlock = () => {
-    if (unlocked) return; unlocked = true;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    try { const au = document.createElement('audio'); au.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; au.loop = true; au.volume = 0.01; au.play().catch(() => {}); window.__keep = au; } catch (e) {}
-    ctx();
+    if (!keep) {
+      try {
+        // 0.1秒の無音（中身のあるWAV）をループ再生して、iPhoneの消音スイッチ中も音を出せる状態にする
+        const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let k = 0; k < t.length; k++) b[o + k] = t.charCodeAt(k); };
+        w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+        for (let k = 0; k < n; k++) b[44 + k] = 128;
+        const au = document.createElement('audio'); au.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); au.loop = true; au.volume = 0.01; au.setAttribute('playsinline', ''); keep = au;
+      } catch (e) {}
+    }
+    try { if (keep && keep.paused) keep.play().catch(() => {}); } catch (e) {}
+    const c = ctx(); if (c && c.state === 'running' && keep && !keep.paused) { unlocked = true; }
   };
-  document.addEventListener('pointerdown', unlock, { once: true, passive: true });
-  document.addEventListener('touchend', unlock, { once: true, passive: true });
-  const ctx = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { actx = null; } return actx; };
+  // 成功するまで、タップのたびに準備をやり直す（iPhoneは最初のタップだけでは許可されないことがある）
+  ['pointerdown', 'touchend', 'click'].forEach((ev) => document.addEventListener(ev, () => { if (!unlocked) unlock(); else ctx(); }, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { unlocked = false; try { keep && keep.paused && keep.play().catch(() => {}); } catch (e) {} ctx(); } });
+  const ctx = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume(); } catch (e) { actx = null; } return actx; };
   const note = (c, f, t, d, type, vol) => { const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + 0.05); };
   const SFX = {
     ok: [[784, 0, .16], [988, .09, .16], [1319, .18, .3]],
@@ -58,7 +67,7 @@
   const speak = (text) => { if (!tts) return; stopSpeak(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = 0.95; speechSynthesis.speak(u); };
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null;
-  const stopListen = () => { try { rec && rec.abort(); } catch (e) {} rec = null; };
+  const stopListen = () => { try { if (rec) { rec.onresult = rec.onerror = rec.onend = null; rec.abort(); } } catch (e) {} rec = null; };
 
   // ---- 単元 ----
   const unitQs = (u) => u.ids.map((id) => byId[id]).filter(Boolean);
@@ -152,11 +161,11 @@
     main.innerHTML = `${header(q.s, `${q.s === 'soc' ? '📖' : '🔎'} ${SUB[q.s].name}`, back, chip)}
       <div class="route"><span class="fl">🚩</span><div class="dots">${dots}</div><span class="cnt">${run.i + 1}/${n}</span></div>
       <div class="bubble">${q.img ? `<img class="qimg" src="${esc(q.img)}" alt="${esc(q.imgAlt || '')}">` : ''}<h2 id="qtext" class="${q.q.length > 48 ? 'long' : q.q.length > 26 ? 'mid' : ''}">${esc(q.q)}</h2></div>
-      <div class="scene" aria-hidden="true">${sceneFor(q)}</div>
+      ${q.img ? '' : `<div class="scene" aria-hidden="true">${sceneFor(q)}</div>`}
       <div class="choices" id="choices">${run.order.map((o, k) => `<button class="ch c${k}" data-pick="${k}"><b>${k + 1}</b><span>${esc(q.c[o])}</span></button>`).join('')}</div>
       <div id="fb" aria-live="polite"></div>
       <div class="tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}</div>
-      <div class="corner">${img(q.s === 'sci' ? 'h_read' : 'h_think')}<button class="quit" data-go="home">やめて表紙へ</button></div>`;
+      <div class="corner">${img(q.s === 'sci' ? 'h_read' : 'h_think')}<button class="quit" data-quit>やめて表紙へ</button></div>`;
     if (st.settings.speak) readQuestion();
   }
 
@@ -259,7 +268,7 @@
     const t = text.replace(/\s/g, '').replace(/[１２３]/g, (c) => '１２３'.indexOf(c) + 1).replace(/[。、！？]/g, '');
     const hits = new Set();
     for (const [w, n] of Object.entries(KAN)) if (new RegExp(`^(${w})(ばん|番)?$`).test(t) || new RegExp(`(${w})(ばん|番)`).test(t)) hits.add(n - 1);
-    run.order.forEach((o, k) => { const names = [q.c[o]].concat(o === q.a ? (q.alt || []) : []); if (names.some((n) => { const c = n.replace(/\s/g, ''); return t === c || (c.length >= 2 && (t.includes(c) || (c.includes(t) && t.length >= 2))); })) hits.add(k); });
+    run.order.forEach((o, k) => { const names = [q.c[o]].concat(o === q.a ? (q.alt || []) : []); if (names.some((n) => { const c = n.replace(/\s/g, ''); return t === c || (c.length >= 2 && t.includes(c)) || (t.length >= 2 && c.includes(t) && t.length >= c.length * 0.75); })) hits.add(k); });
     return hits.size === 1 ? [...hits][0] : -1;
   }
   function voice() {
@@ -290,6 +299,7 @@
     const d = t.dataset;
     if (st.settings.bgm) bgmStart();
     if (d.pick === undefined && !t.hasAttribute('data-set')) beep('tick');
+    if ('quit' in d) { let ok = true; try { ok = confirm('ここまでの問題をやめて、表紙にもどりますか？'); } catch (e) {} if (ok) { stopSpeak(); stopListen(); go('home'); } return; }
     if (d.go) return go(d.go === 'unit' ? 'units' : d.go, d.go === 'unit' && run && run.unitId ? findUnit(run.unitId).g.key : undefined);
     if (d.nav === 'settings') return settings();
     if (d.start) return startStage(d.start);
