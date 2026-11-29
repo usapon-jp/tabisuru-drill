@@ -137,3 +137,5 @@ dialog .acts[style*="column"]{align-items:stretch}dialog .acts .go{white-space:n
 .split .pill:not(.more) .tx{font-size:21px;white-space:nowrap}.split .pill:not(.more) .tx small{white-space:normal;font-size:12px}
 dialog .acts[style*="column"] .go{margin:0;width:100%;box-sizing:border-box;min-width:0}
 dialog .acts{padding:0}dialog .acts .go{white-space:normal;font-size:17px;padding:6px 14px;justify-content:center;letter-spacing:.04em}
+.big-img{text-align:center}.big-img img{width:min(62%,220px);height:auto;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+.su-img{-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
