@@ -112,3 +112,7 @@ input{width:24px;height:24px;accent-color:#c98a4a}
 .scene{margin:6px 16px 8px;height:92px}
 .row .nm.sm{font-size:16px}
 .fb .ch-img.lie img{-webkit-mask-image:radial-gradient(ellipse 60% 62% at 50% 50%,#000 72%,transparent 100%);mask-image:radial-gradient(ellipse 60% 62% at 50% 50%,#000 72%,transparent 100%)}
+
+.grade{display:flex;gap:0;margin:2px 20px 12px;border:2px solid #7a5a3c;border-radius:999px;overflow:hidden;background:#fffaf0;position:relative}
+.grade button{flex:1;min-height:44px;font-size:16px;font-weight:900;letter-spacing:.1em;color:#7a5a3c;background:transparent}
+.grade button.on{background:#fbe4a9}
