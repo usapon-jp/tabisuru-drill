@@ -169,7 +169,7 @@
       const n = unitQs(u).length, ok = unitRight(u).size;
       return `<button class="unit" data-unit="${u.id}"><span class="ic">${ic}</span><span class="nm">${u.name}<small>${ok} / ${n}問せいかい</small></span>${starHtml(starsOf(u))}</button>`;
     }).join('');
-    const bottom = g.key === 'edo' ? `<div class="btm">${img('edo_bottom')}</div>` : `<div class="btm" style="height:130px;position:relative"><div class="scene" style="height:120px;margin:0">${A.sceneOf(g.units[0].scene || g.scene)}</div></div>`;
+    const bottom = g.key === 'edo' ? `<div class="btm">${img('edo_bottom')}</div>` : `<div class="btm" aria-hidden="true"><div class="scene">${A.sceneOf(g.units[0].scene || g.scene)}</div></div>`;
     main.innerHTML = `<div class="hd" style="background:${g.color}">${deco}<button class="back" data-go="soc" aria-label="もどる">‹</button><span class="ttl">${g.name}</span></div>
       <div class="list" style="gap:10px">${us}</div>${bottom}`;
   }
@@ -262,7 +262,7 @@
       <div class="ch-img ${ok ? 'hop' : 'lie'}">${ok ? img('h_happy') + pieces : img('h_lie')}</div>
       <div class="say">${ok ? '' : `<b>正解は ${esc(ans)} だよ。</b><br>`}${esc(q.e)}</div>
       <div class="acts">${ok || retried ? '' : '<button class="go y" data-retry>↻ もう一度とく</button>'}<button class="go" data-next>${last ? '結果を見る' : 'つぎの問題へ'} ›</button></div>
-      <div class="btm" style="margin-top:14px">${img(ok ? 'ok_bottom' : 'ng_bottom')}</div></div>`;
+      <div class="btm">${img(ok ? 'ok_bottom' : 'ng_bottom')}</div></div>`;
     if (st.settings.speak) speak((ok ? '正解。' : `不正解。正解は${ans}。`) + q.e);
     $('[data-next]').focus();
   }

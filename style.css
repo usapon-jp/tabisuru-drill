@@ -15,9 +15,9 @@ img{display:block;max-width:100%}
 .hd.sci{background:#e5e8b8}.hd.soc{background:var(--peach)}
 .gear{position:absolute;right:12px;top:12px;z-index:3;width:42px;height:42px;border-radius:50%;background:#fffaf0cc;border:2px solid var(--line);display:grid;place-items:center;font-size:19px}
 /* ホーム */
-.hero{position:relative;overflow:hidden;border-radius:0 0 30px 30px}
-.hero img{width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
-.stack{display:flex;flex-direction:column;gap:12px;padding:0 20px;margin-top:-6px;position:relative}
+.hero{position:relative}
+.hero img{width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%);mask-image:linear-gradient(#000 79%,rgba(0,0,0,.85) 86%,transparent 100%)}
+.stack{display:flex;flex-direction:column;gap:12px;padding:0 20px;margin-top:-8px;position:relative}
 .pill{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:70px;border:2.5px solid var(--line);border-radius:36px 32px 38px 30px/32px 38px 30px 36px;padding:8px 18px 8px 10px;font-weight:900;font-size:28px;letter-spacing:.14em;box-shadow:0 4px 0 #cdb08a;text-align:left;transition:transform .08s,box-shadow .08s}
 .pill:active{transform:translateY(4px);box-shadow:0 0 0 #cdb08a}
 .pill .ic{flex:none;height:54px;border-radius:30px;overflow:hidden}
@@ -47,7 +47,15 @@ img{display:block;max-width:100%}
 .unit .ic img,.unit .ic svg{width:100%;height:100%;object-fit:cover}
 .unit .nm{flex:1;line-height:1.3}.unit .nm small{display:block;color:var(--ink2);font-weight:700;font-size:11px}
 .stars{flex:none;font-size:20px;letter-spacing:.02em;color:#e8a92f;text-shadow:0 0 0 #e8a92f}.stars i{font-style:normal;color:#e4d4bc}
-.btm{margin-top:6px;padding:0 10px}.btm img{width:100%;border-radius:20px;-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
+.btm{margin-top:6px;padding:0 10px}
+.btm > img{
+  width:100%;
+  -webkit-mask-image:radial-gradient(ellipse 63% 59% at 50% 41%,#000 60%,transparent 100%);
+  mask-image:radial-gradient(ellipse 63% 59% at 50% 41%,#000 60%,transparent 100%);
+}
+.btm .scene{margin:0;height:120px}
+.ic .era-art[src$="qs_showa.png"]{object-position:38% center}
+.ic .era-art[src$="qs_heisei.png"]{object-position:58% center}
 /* クイズ */
 .route{display:flex;align-items:center;gap:0;padding:14px 20px 0}
 .route .fl{flex:none;font-size:22px;margin-right:4px}
@@ -60,9 +68,17 @@ img{display:block;max-width:100%}
 .bubble{position:relative;margin:12px 16px 0;padding:22px 22px 18px;background:#fffdf5;border:3px solid #ecd9bb;border-radius:46px 38px 50px 40px/40px 48px 38px 46px;text-align:center;box-shadow:0 2px 0 #f4e5cc}
 .bubble h2{margin:0;font-size:25px;line-height:1.55;letter-spacing:.06em;font-weight:900}
 .bubble .qimg{max-height:min(160px,19vh);max-width:100%;margin:0 auto 8px;border-radius:16px;border:2px solid #ecd9bb}
-.scene{margin:-4px 16px 6px;height:84px;position:relative;overflow:hidden;border-radius:18px;-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
+.scene{
+  position:relative;
+  margin:4px 16px 8px;
+  height:92px;
+  overflow:hidden;
+  -webkit-mask-image:radial-gradient(ellipse 63% 59% at 50% 41%,#000 60%,transparent 100%);
+  mask-image:radial-gradient(ellipse 63% 59% at 50% 41%,#000 60%,transparent 100%);
+}
 .scene svg,.scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
 .scene svg{filter:url(#wobble)}
+.scene img.era-art{object-fit:contain;object-position:center}
 .choices{display:flex;flex-direction:column;gap:12px;padding:0 20px}
 .ch{width:100%;min-height:60px;border:2px solid #7a5a3c;border-radius:22px 19px 24px 18px/19px 24px 18px 22px;font-weight:900;font-size:22px;letter-spacing:.06em;padding:8px 16px;box-shadow:0 4px 0 #d9bf9a;transition:transform .08s,box-shadow .08s;display:flex;align-items:center;justify-content:center;gap:10px}
 .ch:active{transform:translateY(4px);box-shadow:none}
@@ -72,7 +88,11 @@ img{display:block;max-width:100%}
 .tool{min-height:44px;border:2px solid #cfb48f;border-radius:999px;background:#fffaf0;padding:4px 16px;font-size:14px;font-weight:700}
 .msg{margin:10px 20px 0;padding:8px 14px;border:2px dashed #cfb48f;border-radius:16px;background:#fffdf5;font-size:14px}
 .corner{display:flex;align-items:flex-end;justify-content:space-between;padding:10px 20px 0}
-.corner img{width:88px}
+.corner img{
+  width:88px;
+  -webkit-mask-image:radial-gradient(ellipse 64% 68%,#000 57%,transparent);
+  mask-image:radial-gradient(ellipse 64% 68%,#000 57%,transparent);
+}
 .quit{min-height:44px;font-size:13px;color:var(--ink2);text-decoration:underline dotted;padding:8px}
 /* せいかい／ざんねん */
 .fb{text-align:center;padding:6px 14px 0}
@@ -80,6 +100,11 @@ img{display:block;max-width:100%}
 .fb .ch-img{margin:-6px auto 6px;position:relative;width:170px}
 .fb .ch-img.lie{width:210px}
 .fb .ch-img img{width:100%}
+.fb .ch-img > img:first-child{
+  -webkit-mask-image:radial-gradient(ellipse 64% 59% at 50% 41%,#000 65%,transparent);
+  mask-image:radial-gradient(ellipse 64% 59% at 50% 41%,#000 65%,transparent);
+}
+.fb .btm{margin-top:12px;padding:0}
 .fb .ch-img.hop img{animation:hop .7s ease-out}
 .fb .ch-img .p{position:absolute;width:56px;opacity:0;animation:fly 1s ease-out forwards}
 @keyframes hop{0%{transform:translateY(16px) scale(.9)}40%{transform:translateY(-22px) scale(1.06,.96)}70%{transform:translateY(0) scale(1.03,.97)}100%{transform:none}}
@@ -107,11 +132,8 @@ input{width:24px;height:24px;accent-color:#c98a4a}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fb .ch-img .p{display:none}}
 
 .fb .rib{display:block;-webkit-mask-image:radial-gradient(ellipse 62% 70% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 62% 70% at 50% 50%,#000 70%,transparent 100%)}
-.pill .ic img,.row .ic img,.unit .ic img{}
 .bubble h2.long{font-size:20px;line-height:1.6}.bubble h2.mid{font-size:22px}
-.scene{margin:6px 16px 8px;height:92px}
 .row .nm.sm{font-size:16px}
-.fb .ch-img.lie img{-webkit-mask-image:radial-gradient(ellipse 60% 62% at 50% 50%,#000 72%,transparent 100%);mask-image:radial-gradient(ellipse 60% 62% at 50% 50%,#000 72%,transparent 100%)}
 
 .grade{display:flex;gap:0;margin:2px 20px 12px;border:2px solid #7a5a3c;border-radius:999px;overflow:hidden;background:#fffaf0;position:relative}
 .grade button{flex:1;min-height:44px;font-size:16px;font-weight:900;letter-spacing:.1em;color:#7a5a3c;background:transparent}
@@ -137,5 +159,11 @@ dialog .acts[style*="column"]{align-items:stretch}dialog .acts .go{white-space:n
 .split .pill:not(.more) .tx{font-size:21px;white-space:nowrap}.split .pill:not(.more) .tx small{white-space:normal;font-size:12px}
 dialog .acts[style*="column"] .go{margin:0;width:100%;box-sizing:border-box;min-width:0}
 dialog .acts{padding:0}dialog .acts .go{white-space:normal;font-size:17px;padding:6px 14px;justify-content:center;letter-spacing:.04em}
-.big-img{text-align:center}.big-img img{width:min(62%,220px);height:auto;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+.big-img{text-align:center}.big-img img{
+  width:min(62%,220px);
+  height:auto;
+  margin-inline:auto;
+  -webkit-mask-image:radial-gradient(ellipse 65% 60% at 50% 40%,#000 65%,transparent);
+  mask-image:radial-gradient(ellipse 65% 60% at 50% 40%,#000 65%,transparent);
+}
 .su-img{-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
