@@ -234,12 +234,16 @@
   function home() {
     run = null;
     coverDay = syncVisit();
+    const resumeLabel = contLabel();
     const revN = st.review.filter((id) => byId[id]).length;
     main.innerHTML = `
-      <div class="hero">${img('home_hero', '', 'たびするドリル')}<span class="cover-spark spark-left" aria-hidden="true">✦</span><span class="cover-spark spark-right" aria-hidden="true">✧</span><button class="who" data-nav="profile" aria-label="プロフィール">${profilePortrait(st)}${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
+      <div class="hero">${img('home_hero_refined', '', 'たびするドリル')}<span class="cover-spark spark-left" aria-hidden="true">✦</span><span class="cover-spark spark-right" aria-hidden="true">✧</span><button class="who" data-nav="profile" aria-label="プロフィール">${profilePortrait(st)}${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
       <div class="stack">
         <button class="pill sci" data-start="sci"><span class="ic">${img('ic_sci')}</span><span class="tx">理科<small>いまの段階：${stageLabel('sci')}</small></span><span class="chev">›</span></button>
-        ${contLabel() ? `<div class="split"><button class="pill soc" data-cont><span class="ic">${img('ic_soc')}</span><span class="tx">▶ 社会 つづき<small>${esc(contLabel())}</small></span></button><button class="pill soc more" data-go="soc"><span class="tx">えらぶ<span class="chev">›</span></span></button></div>` : `<button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev">›</span></button>`}
+        <div class="home-subject">
+          <button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev" aria-hidden="true">›</span></button>
+          ${resumeLabel ? `<button class="resume-soc" data-cont><span aria-hidden="true">▶</span><strong>つづきから</strong><small>${esc(resumeLabel)}</small></button>` : ''}
+        </div>
       </div>
       <div class="mini">
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>

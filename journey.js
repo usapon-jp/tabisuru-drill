@@ -101,10 +101,10 @@
       <ul class="quest-list">${rows.map((row) => `<li class="${done(row) ? 'quest-done' : ''}"><span aria-hidden="true">${done(row) ? '✓' : '○'}</span><span>${row.name}</span><strong>${row.progress}/${row.goal}${row.unit || ''}</strong></li>`).join('')}</ul>
       <p class="daily-note">${hasSeal(profile.journey[key]) ? '★ きょうのクエストシールをもらったよ！' : '好きな教科を5分とくと ★ クエストシール'}</p>
       <div class="journey-links">
-        <button class="tool" data-journey="calendar">🍃 たびの手帳</button>
-        <button class="tool" data-journey="trophies">🏆 トロフィー</button>
+        <button data-journey="calendar"><span aria-hidden="true">🍃</span>たびの手帳</button>
+        <button data-journey="trophies"><span aria-hidden="true">🏆</span>トロフィー</button>
+        <button data-collection-open><span aria-hidden="true">🎁</span>おみやげ <small>${collection.owned}/${collection.total}</small></button>
       </div>
-      <button class="link souvenir-link" data-collection-open>🎁 たびのおみやげ <strong>${collection.owned}/${collection.total}</strong></button>
     </section>`;
   }
 
