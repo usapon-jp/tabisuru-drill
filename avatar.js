@@ -9,6 +9,7 @@
     traveler: { name: '旅びとの笠', image: 'avatar_traveler', place: 'たびの手帳', how: 'トロフィー「たびの手帳」をもらう', trophy: 'visits' }
   };
   const scarves = { none: 'なし', red: 'あか', green: 'みどり' };
+  const registrationScarf = 'red';
   // 出題の並びや文面の変更で、別の問題が報酬対象になるのを防ぐ。
   const plantQuestions = new Set(['sci-0-1', 'sci-0-7', 'sci-1-5', 'sci-2-1', 'j-sci-0-2', 'j-sci-1-4', 'j-sci-2-10']);
   const heianUnits = new Set(['heian2', 'j-kodai2']);
@@ -89,11 +90,12 @@
         }).join('')}
       </div>
       <div class="outfit-scarves" role="group" aria-label="マフラー">
-        <strong>マフラー</strong>${Object.entries(scarves).map(([key, name]) => `<button class="tool" data-try-scarf="${key}" aria-pressed="${scarf === key}">${name}</button>`).join('')}
+        <strong>マフラー</strong>${Object.entries(scarves).map(([key, name]) => `<button class="tool" data-try-scarf="${key}" ${key === registrationScarf ? 'aria-describedby="registration-scarf-note"' : ''} aria-pressed="${scarf === key}">${name}</button>`).join('')}
       </div>
+      <p class="registration-scarf-note" id="registration-scarf-note">あかいマフラーは登録記念のおみやげ</p>
       <div class="acts outfit-actions"><button class="tool" data-close>もどる</button><button class="go" data-apply-outfit ${owned ? '' : 'disabled'}>このすがたにする</button></div>
     </div>`;
   }
 
-  window.PD_AVATAR = { looks, clean, correct, passed, collection, sync, trophyLinks, portrait, picker, owns, knownLook, knownScarf };
+  window.PD_AVATAR = { looks, clean, correct, passed, registrationScarf, collection, sync, trophyLinks, portrait, picker, owns, knownLook, knownScarf };
 })();

@@ -1,13 +1,18 @@
 // 表紙の実際のボタンを囲んで案内する。
 (() => {
-  const steps = [
+  const learningSteps = [
     ['[data-start="sci"]', '理科からたんけん', '身近なふしぎを、ドリルでといてみよう。'],
     ['[data-go="soc"]', '社会へ出かけよう', '歴史の時代をえらんだり、地理や公民をといたりできるよ。'],
     ['.mini', 'きろくと復習', '集めた星を見たり、まちがえた問題をとき直したりできるよ。'],
     ['.journey-links', 'たびの手帳', '毎日シールがもらえるよ。クエストやトロフィーものぞいてね。']
   ];
 
-  function open(onClose) {
+  function open({ onClose, gift }) {
+    const dressing = gift
+      ? ['.who', 'はじめてのおみやげ', '登録記念に、あかいマフラーをもらったよ。左上の埴輪から、いつでも着替えられるよ。']
+      : ['.who', '埴輪をきせかえよう', '左上の埴輪を押して「埴輪をきせかえる」をえらぼう。旅のおみやげも着せられるよ。'];
+    const steps = [dressing, ...learningSteps];
+    let giftWorn = gift?.worn;
     const tour = document.createElement('dialog');
     tour.className = 'cover-tour';
     tour.setAttribute('aria-labelledby', 'tour-title');
@@ -16,6 +21,7 @@
       <div class="tour-card">
         <div class="tour-control"><span class="tour-count" aria-live="polite"></span><button class="tool" data-tour-close>とばす</button></div>
         <h2 id="tour-title"></h2><p id="tour-copy"></p>
+        ${gift ? `<div class="tour-gift" hidden>${gift.preview}<button class="tool" data-tour-wear>マフラーをつける</button></div>` : ''}
         <div class="tour-actions"><button class="tool" data-tour-back>もどる</button><button class="go" data-tour-next>つぎへ ›</button></div>
       </div>`;
     const find = (selector) => tour.querySelector(selector);
@@ -23,6 +29,8 @@
     const card = find('.tour-card');
     const back = find('[data-tour-back]');
     const next = find('[data-tour-next]');
+    const giftRow = find('.tour-gift');
+    const wear = find('[data-tour-wear]');
     const resume = document.activeElement;
     let index = 0;
     function position() {
@@ -37,6 +45,11 @@
       find('#tour-copy').textContent = copy;
       find('.tour-count').textContent = `${index + 1} / ${steps.length}`;
       back.disabled = index === 0;
+      if (giftRow) {
+        giftRow.hidden = index !== 0;
+        wear.textContent = giftWorn ? 'マフラーをつけたよ' : 'マフラーをつける';
+        wear.disabled = giftWorn;
+      }
       next.textContent = index === steps.length - 1 ? 'たびをはじめる' : 'つぎへ ›';
       const target = document.querySelector(selector);
       const rect = target.getBoundingClientRect();
@@ -49,6 +62,12 @@
     tour.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button === wear) {
+        gift.onWear();
+        giftWorn = true;
+        draw();
+        return;
+      }
       if (button.hasAttribute('data-tour-close') || (button === next && index === steps.length - 1)) return tour.close();
       index += button === back ? -1 : 1;
       draw();

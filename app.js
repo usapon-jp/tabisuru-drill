@@ -12,6 +12,7 @@
   // ---- 保存（プロフィール方式。1台で最大3人）----
   const KEY2 = 'tabisuru-drill-v2', MAXP = 3;
   const PCOLORS = ['#e8a24a', '#e58b8b', '#7fb0d6', '#8fbf86', '#b79bd6'];
+  const PCOLOR_NAMES = ['オレンジ', 'ピンク', 'みずいろ', 'みどり', 'むらさき'];
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, avatar: Avatar.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
   const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.avatar = Avatar.clean(p.avatar, o.unit); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
@@ -136,7 +137,7 @@
 
   const header = (cls, title, back, chip, deco) => `<div class="hd ${cls}">${deco || ''}<button class="back" data-go="${back}" aria-label="もどる">‹</button><span class="ttl">${title}</span>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>`;
 
-  const profilePortrait = (profile) => Avatar.portrait(profile.avatar, PCOLORS.includes(profile.color) ? profile.color : PCOLORS[0]);
+  const profilePortrait = (profile, size = '') => Avatar.portrait(profile.avatar, PCOLORS.includes(profile.color) ? profile.color : PCOLORS[0], size);
   function home() {
     run = null;
     coverDay = syncVisit();
@@ -155,13 +156,28 @@
       <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<button class="link" data-tour-open>はじめてガイド</button><a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
   }
 
+  function applyAvatar(outfit, scarf) {
+    Object.assign(st.avatar, { outfit, scarf });
+    save();
+    const badge = $('.who .haniwa-portrait');
+    if (badge) badge.outerHTML = profilePortrait(st);
+  }
+
   function openTutorial() {
-    window.PD_TUTORIAL.open(() => {
-      if (st.tourPending) {
-        delete st.tourPending;
-        save();
+    const scarf = Avatar.registrationScarf;
+    window.PD_TUTORIAL.open({
+      gift: st.tourPending ? {
+        worn: st.avatar.scarf === scarf,
+        preview: Avatar.portrait({ ...st.avatar, scarf }, '', 'portrait-gift'),
+        onWear: () => applyAvatar(st.avatar.outfit, scarf)
+      } : null,
+      onClose: () => {
+        if (st.tourPending) {
+          delete st.tourPending;
+          save();
+        }
+        if (coverDay !== today()) home();
       }
-      if (coverDay !== today()) home();
     });
   }
 
@@ -391,10 +407,11 @@
     draft = draft && arg === undefined ? draft : { mode: (arg && arg.mode) || 'new', name: (arg && arg.name) || '', color: (arg && arg.color) || PCOLORS[0], grade: (arg && arg.grade) || 'e' };
     const d = draft, first = d.mode === 'new';
     main.innerHTML = `<div class="setup">
-      ${first ? Avatar.portrait(st.avatar, '', 'portrait-setup') : `<button class="back" data-pcancel aria-label="もどる">‹</button>`}
+      ${first ? '' : '<button class="back" data-pcancel aria-label="もどる">‹</button>'}
+      ${profilePortrait({ avatar: d.mode === 'edit' ? st.avatar : Avatar.clean(), color: d.color }, 'portrait-setup')}
       <h1>${first ? 'はじめまして！' : d.mode === 'add' ? 'あたらしい人' : 'へんしゅう'}</h1>
       <label class="fld">なまえ<input id="pname" maxlength="8" autocomplete="off" value="${esc(d.name)}" placeholder="ひらがなでOK"></label>
-      <div class="fld">いろ<div class="colors">${PCOLORS.map((c) => `<button data-pcolor="${c}" style="background:${c}" class="${d.color === c ? 'on' : ''}" aria-label="いろ"></button>`).join('')}</div></div>
+      <div class="fld"><span id="profile-color-label">アイコンの背景色</span><div class="colors" role="group" aria-labelledby="profile-color-label">${PCOLORS.map((c, i) => `<button data-pcolor="${c}" style="background:${c}" class="${d.color === c ? 'on' : ''}" aria-label="${PCOLOR_NAMES[i]}" aria-pressed="${d.color === c}"></button>`).join('')}</div></div>
       <div class="fld">学年<div class="gbtns"><button data-pgrade="e" class="${d.grade === 'e' ? 'on' : ''}">小学生</button><button data-pgrade="j" class="${d.grade === 'j' ? 'on' : ''}">中学生</button></div></div>
       <div id="suerr" class="suerr" aria-live="polite"></div>
       <button class="go" data-psave>${first ? 'はじめる' : 'きめた'} ›</button>
@@ -456,11 +473,8 @@
       return;
     }
     if ('applyOutfit' in d && outfitDraft && Avatar.owns(st.avatar, outfitDraft.outfit)) {
-      Object.assign(st.avatar, { outfit: outfitDraft.outfit, scarf: outfitDraft.scarf });
-      save();
+      applyAvatar(outfitDraft.outfit, outfitDraft.scarf);
       closeDlg();
-      const badge = $('.who .haniwa-portrait');
-      if (badge) badge.outerHTML = profilePortrait(st);
       $('.who')?.focus({ preventScroll: true });
       return;
     }
@@ -469,7 +483,13 @@
     if ('pedit' in d) { closeDlg(); draft = null; return go('setup', { mode: 'edit', name: st.name, color: st.color, grade: st.grade }); }
     if ('ptrans' in d) return transferDialog();
     if ('pcancel' in d) { draft = null; return go('home'); }
-    if (d.pcolor) { draft.color = d.pcolor; draft.name = ($('#pname') || {}).value || draft.name; return setup(); }
+    if (d.pcolor) {
+      draft.color = d.pcolor;
+      draft.name = $('#pname').value;
+      setup();
+      $('[data-pcolor][aria-pressed="true"]').focus({ preventScroll: true });
+      return;
+    }
     if (d.pgrade) { draft.grade = d.pgrade; draft.name = ($('#pname') || {}).value || draft.name; return setup(); }
     if ('psave' in d) {
       const name = (($('#pname') || {}).value || '').trim().slice(0, 8);

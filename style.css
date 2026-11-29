@@ -307,7 +307,7 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .haniwa-portrait img{width:100%;height:100%;object-fit:contain}
 .prof .haniwa-portrait{flex:none}
 .who{min-height:44px;padding-left:5px}
-.haniwa-portrait.portrait-setup{display:block;width:108px;margin:0 auto;background:none}
+.haniwa-portrait.portrait-setup{display:block;width:108px;margin:0 auto}
 .haniwa-portrait.portrait-large{display:block;width:min(142px,100%);margin:0 auto}
 .haniwa-portrait.portrait-option{display:block;width:min(52px,100%);margin:0 auto}
 .haniwa-scarf{
@@ -398,3 +398,21 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .outfit-picker .portrait-large{width:min(126px,100%)}
 .trophy-souvenir{min-height:44px;padding:2px 0;color:#715237;font-size:12px}
 .outfit-star,.outfit-traveler{--scarf-top:49%;--scarf-left:29%;--scarf-width:41%}
+
+/* 登録記念のおみやげ */
+.tour-card{max-height:calc(100% - 32px);overflow:auto}
+.tour-gift{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  margin:0 0 10px;
+  padding:5px 8px;
+  background:#f6ead4;
+  border-radius:16px;
+}
+.tour-gift[hidden]{display:none}
+.tour-gift .portrait-gift{width:60px;background:#fff8e9}
+.tour-gift button{background:#fffaf0}
+.tour-gift button:disabled{background:#e8edcf;color:#50643d}
+.registration-scarf-note{margin:-4px 0 8px;font-size:12px;color:var(--ink2)}
