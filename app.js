@@ -1,25 +1,37 @@
 (() => {
   'use strict';
-  const KEY = 'tabisuru-drill-v1';
-  const SET_SIZE = 5, PASS = 4, UNIT_MAX = 6;
+    const SET_SIZE = 5, PASS = 4, UNIT_MAX = 6;
   const Q = window.PD_QUESTIONS, LV = window.PD_LEVELS, SUB = window.PD_SUBJECTS, A = window.PD_ART;
-  const G = () => (st.grade === 'j' ? window.PD_GROUPS_J : window.PD_GROUPS);
-  const inGrade = (q) => (q.g || 'e') === st.grade;
   const byId = Object.fromEntries(Q.map((q) => [q.id, q]));
   const $ = (s) => document.querySelector(s);
   const main = $('#main'), dialog = $('#dialog');
   const img = (n, cls = '', alt = '') => `<img src="img/${n}.png" class="${cls}" alt="${alt}" decoding="async">`;
 
-  // ---- 保存 ----
-  const def = () => ({ lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
-  let st = def(), legacy = false;
-  try { const r = JSON.parse(localStorage.getItem(KEY)); legacy = !!r && !(r.settings && r.settings.v); if (r) st = { ...def(), ...r, lv: { ...def().lv, ...r.lv }, unit: { ...(r.unit || {}) }, settings: { ...def().settings, ...r.settings } }; } catch (e) {}
-  if (legacy) { st.settings.sound = true; st.settings.v = 2; }   // 旧版で保存された「効果音オフ」を一度だけオンに（以後は設定どおり）
-  const gdef = () => ({ lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [] });
-  if (st.grade !== 'j') st.grade = 'e';
-  st.bank = st.bank || {};
-  const setGrade = (g) => { if (g === st.grade) return; st.bank[st.grade] = { lv: st.lv, unit: st.unit, stars: st.stars, review: st.review }; Object.assign(st, st.bank[g] || gdef()); st.grade = g; save(); };
-  const save = () => { st.bank[st.grade] = { lv: st.lv, unit: st.unit, stars: st.stars, review: st.review }; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  // ---- 保存（プロフィール方式。1台で最大3人）----
+  const KEY2 = 'tabisuru-drill-v2', MAXP = 3;
+  const PCOLORS = ['#e8a24a', '#e58b8b', '#7fb0d6', '#8fbf86', '#b79bd6'];
+  const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  let root = { v: 2, active: null, profiles: {} }, st = null, isNew = false;
+  try { const r = JSON.parse(localStorage.getItem(KEY2)); if (r && r.profiles && Object.keys(r.profiles).length) { root = r; for (const k of Object.keys(root.profiles)) root.profiles[k] = clean(root.profiles[k]); } } catch (e) {}
+  if (!Object.keys(root.profiles).length) {
+    // 旧版（v1）のデータがあれば、1人めのプロフィールとして引きつぐ
+    try {
+      const r = JSON.parse(localStorage.getItem('tabisuru-drill-v1'));
+      if (r) {
+        const g = r.grade === 'j' ? 'j' : 'e', p = clean({ ...r, name: 'わたし', grade: g, settings: { ...(r.settings || {}), sound: !(r.settings && r.settings.v) ? true : (r.settings || {}).sound } });
+        root.profiles[p.id] = p; root.active = p.id;
+        const o = g === 'j' ? 'e' : 'j', b = (r.bank || {})[o];
+        if (b && (b.stars > 0 || Object.keys(b.unit || {}).length)) { const q = clean({ ...b, name: o === 'j' ? '中学生' : '小学生', grade: o, color: PCOLORS[2], settings: p.settings }); root.profiles[q.id] = q; }
+      }
+    } catch (e) {}
+  }
+  if (Object.keys(root.profiles).length) st = root.profiles[root.active] || root.profiles[Object.keys(root.profiles)[0]];
+  else { st = pdef('', 'e'); isNew = true; }
+  const save = () => { if (isNew) return; root.profiles[st.id] = st; root.active = st.id; try { localStorage.setItem(KEY2, JSON.stringify(root)); } catch (e) {} };
+  const G = () => (st.grade === 'j' ? window.PD_GROUPS_J : window.PD_GROUPS);
+  const inGrade = (q) => (q.g || 'e') === st.grade;
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -92,7 +104,7 @@
 
   // ---- 画面の遷移 ----
   let run = null, view = 'home', viewArg = null;
-  const go = (name, arg) => { stopSpeak(); stopListen(); view = name; viewArg = arg; window.scrollTo(0, 0); ({ home, soc, units, quiz, feedback, result, records })[name](arg); };
+  const go = (name, arg) => { stopSpeak(); stopListen(); view = name; viewArg = arg; window.scrollTo(0, 0); ({ home, soc, units, quiz, feedback, result, records, setup })[name](arg); };
 
   const header = (cls, title, back, chip, deco) => `<div class="hd ${cls}">${deco || ''}<button class="back" data-go="${back}" aria-label="もどる">‹</button><span class="ttl">${title}</span>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>`;
 
@@ -100,11 +112,10 @@
     run = null;
     const revN = st.review.filter((id) => byId[id]).length;
     main.innerHTML = `
-      <div class="hero">${img('home_hero', '', 'たびするドリル')}<button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
-      <div class="grade" role="group" aria-label="学年"><button data-grade="e" class="${st.grade === 'e' ? 'on' : ''}">小学生</button><button data-grade="j" class="${st.grade === 'j' ? 'on' : ''}">中学生</button></div>
+      <div class="hero">${img('home_hero', '', 'たびするドリル')}<button class="who" data-nav="profile" aria-label="プロフィール"><i style="background:${st.color}"></i>${esc(st.name || 'なまえ')}<b>▾</b></button><button class="gear" data-nav="settings" aria-label="設定">⚙</button></div>
       <div class="stack">
         <button class="pill sci" data-start="sci"><span class="ic">${img('ic_sci')}</span><span class="tx">理科<small>いまの段階：${stageLabel('sci')}</small></span><span class="chev">›</span></button>
-        <button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>時代べつ・ステップ学習</small></span><span class="chev">›</span></button>
+        ${contLabel() ? `<div class="split"><button class="pill soc" data-cont><span class="ic">${img('ic_soc')}</span><span class="tx">▶ 社会 つづき<small>${esc(contLabel())}</small></span></button><button class="pill soc more" data-go="soc"><span class="tx">えらぶ<span class="chev">›</span></span></button></div>` : `<button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev">›</span></button>`}
       </div>
       <div class="mini">
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
@@ -113,18 +124,40 @@
       <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
   }
 
+  // ---- 社会の「つづき」・おまかせ ----
+  const flatUnits = () => G().flatMap((g) => g.units.map((u) => ({ g, u })));
+  const nextUnit = () => {
+    const f = flatUnits(), pass = (u) => (st.unit[u.id] || {}).pass, li = f.findIndex((x) => x.u.id === st.lastUnit);
+    if (li >= 0 && !pass(f[li].u)) return f[li];
+    for (let k = 1; k <= f.length; k++) { const x = f[(li < 0 ? k - 1 : li + k) % f.length]; if (!pass(x.u)) return x; }
+    return f.slice().sort((a, b) => starsOf(a.u) - starsOf(b.u))[0];
+  };
+  const contLabel = () => {
+    const t = st.last && st.last.t; if (!t) return '';
+    if (t === 'seq') { const n = nextUnit(); return n ? `歴史・${n.u.name}` : '歴史'; }
+    return { hmix: '歴史おまかせ', geo: `地理・公民 ${stageLabel('soc')}`, gmix: '地理・公民 おまかせ' }[t] || '';
+  };
+  let socTab = null;
   function soc() {
     run = null;
-    const weakN = Q.filter((q) => inGrade(q) && q.era && q.weak).length;
-    const rows = G().map((g) => {
-      const ic = g.icon ? `<span class="ic">${img(g.icon)}</span>` : `<span class="ic">${A.sceneOf(g.scene)}</span>`;
-      return `<button class="row" style="background:${g.color}" data-group="${g.key}">${ic}<span class="nm ${g.name.length > 6 ? 'sm' : ''}">${g.name}</span>${starHtml(groupStars(g))}<span class="chev">›</span></button>`;
-    }).join('');
-    main.innerHTML = `${header('soc', '📖 社会', 'home', '', img('hd2', 'deco'))}
-      <div class="list">${rows}
-        <button class="row" style="background:#fffaf0" data-start="soc"><span class="ic" style="width:60px"></span><span class="nm">ステップ学習<small>${stageLabel('soc')}の段階（地理・公民など）</small></span><span class="chev">›</span></button>
-        <button class="row" style="background:#fffaf0" data-weak><span class="ic" style="width:60px"></span><span class="nm">にがて印の問題<small>${weakN}問</small></span><span class="chev">›</span></button>
-      </div>`;
+    if (!socTab) socTab = st.last && (st.last.t === 'geo' || st.last.t === 'gmix') ? 'geo' : 'his';
+    const tabs = `<div class="tabs" role="tablist"><button data-tab="his" class="${socTab === 'his' ? 'on' : ''}">歴史</button><button data-tab="geo" class="${socTab === 'geo' ? 'on' : ''}">地理・公民</button></div>`;
+    let body;
+    if (socTab === 'his') {
+      const n = nextUnit(), weakN = Q.filter((q) => inGrade(q) && q.era && q.weak).length;
+      const rows = G().map((g) => {
+        const ic = g.icon ? `<span class="ic">${img(g.icon)}</span>` : `<span class="ic">${A.sceneOf(g.scene)}</span>`;
+        return `<button class="row" style="background:${g.color}" data-group="${g.key}">${ic}<span class="nm ${g.name.length > 6 ? 'sm' : ''}">${g.name}</span>${starHtml(groupStars(g))}<span class="chev">›</span></button>`;
+      }).join('');
+      body = `<button class="row hi" data-seq><span class="ic" style="width:60px;font-size:30px">▶</span><span class="nm">順番に進む<small>${st.lastUnit ? `つぎ：${esc(n.u.name)}` : '古代からはじめる'}</small></span><span class="chev">›</span></button>
+        <button class="row hi" data-hmix><span class="ic" style="width:60px;font-size:30px">🎲</span><span class="nm">おまかせ<small>いろいろな時代から${UNIT_MAX}問</small></span><span class="chev">›</span></button>
+        <div class="sec">時代をえらぶ</div>${rows}
+        ${weakN ? `<button class="row" style="background:#fffaf0" data-weak><span class="ic" style="width:60px"></span><span class="nm">にがて印の問題<small>${weakN}問</small></span><span class="chev">›</span></button>` : ''}`;
+    } else {
+      body = `<button class="row hi" data-start="soc"><span class="ic" style="width:60px;font-size:30px">▶</span><span class="nm">ステップ学習<small>${stageLabel('soc')}の段階</small></span><span class="chev">›</span></button>
+        <button class="row hi" data-gmix><span class="ic" style="width:60px;font-size:30px">🎲</span><span class="nm">おまかせ<small>いまの段階までの問題から${UNIT_MAX}問</small></span><span class="chev">›</span></button>`;
+    }
+    main.innerHTML = `${header('soc', '📖 社会', 'home', '', img('hd2', 'deco'))}${tabs}<div class="list">${body}</div>`;
   }
 
   function units(key) {
@@ -148,18 +181,30 @@
     go('quiz');
   }
   // 同じ段階でも毎回ちがう問題が出るように、前回まちがえた問題（最大2問）と、しばらく出ていない問題を混ぜる
+  const bySeen = (a) => shuffle(a).sort((x, y) => (st.seen[x.id] || 0) - (st.seen[y.id] || 0));
+  const mark = (items) => { const now = Date.now(); items.forEach((q) => { st.seen[q.id] = now; }); };
   const startStage = (s) => {
-    const pool = Q.filter((q) => inGrade(q) && q.s === s && q.lv === st.lv[s]);
-    st.seen = st.seen || {};
+    const pool = Q.filter((q) => inGrade(q) && q.s === s && q.lv === st.lv[s] && !(s === 'soc' && q.f === 'his'));
     const wrong = shuffle(pool.filter((q) => st.review.includes(q.id))).slice(0, 2);
-    const rest = shuffle(pool.filter((q) => !wrong.includes(q))).sort((x, y) => (st.seen[x.id] || 0) - (st.seen[y.id] || 0));
-    const items = shuffle(wrong.concat(rest.slice(0, SET_SIZE - wrong.length)));
-    const now = Date.now(); items.forEach((q) => { st.seen[q.id] = now; }); save();
+    const items = shuffle(wrong.concat(bySeen(pool.filter((q) => !wrong.includes(q))).slice(0, SET_SIZE - wrong.length)));
+    mark(items); if (s === 'soc') st.last = { t: 'geo' }; save();
     start(s, 'stage', items);
   };
+  const startGmix = () => {
+    const items = bySeen(Q.filter((q) => inGrade(q) && q.s === 'soc' && !q.era && q.f !== 'his' && q.lv <= st.lv.soc)).slice(0, UNIT_MAX);
+    mark(items); st.last = { t: 'gmix' }; save(); start('soc', 'gmix', shuffle(items));
+  };
+  const startHmix = () => {
+    const pool = bySeen(Q.filter((q) => inGrade(q) && (q.era || q.f === 'his'))), items = [], eras = new Set();
+    for (const q of pool) { if (items.length >= UNIT_MAX) break; const e = q.era || 'x'; if (!eras.has(e)) { eras.add(e); items.push(q); } }
+    for (const q of pool) { if (items.length >= UNIT_MAX) break; if (!items.includes(q)) items.push(q); }
+    mark(items); st.last = { t: 'hmix' }; save(); start('soc', 'hmix', shuffle(items));
+  };
+  const startSeq = () => { const n = nextUnit(); if (n) startUnit(n.u.id); };
+  const startCont = () => { const t = st.last && st.last.t; if (t === 'hmix') return startHmix(); if (t === 'geo') return startStage('soc'); if (t === 'gmix') return startGmix(); return startSeq(); };
   const startReview = () => start(null, 'review', shuffle(st.review.filter((id) => byId[id]).map((id) => byId[id])).sort((x, y) => (y.weak || 0) - (x.weak || 0)).slice(0, SET_SIZE));
   const startWeak = () => start('soc', 'weak', shuffle(Q.filter((q) => inGrade(q) && q.era && q.weak)).slice(0, SET_SIZE));
-  const startUnit = (id) => { const f = findUnit(id); if (f) start('soc', 'unit', unitSet(f.u), id); };
+  const startUnit = (id) => { const f = findUnit(id); if (!f) return; st.lastUnit = id; st.last = { t: 'seq' }; save(); start('soc', 'unit', unitSet(f.u), id); };
 
   function sceneFor(q) {
     if (q.s === 'sci') return A.scene(q);
@@ -173,7 +218,7 @@
     const chip = run.mode === 'unit' ? findUnit(run.unitId).g.name : run.mode === 'review' ? '復習' : run.mode === 'weak' ? 'にがて' : q.era ? '歴史' : LV[q.lv];
     const n = run.items.length;
     const dots = Array.from({ length: n }, (_, k) => `<span class="dot ${k < run.i ? 'on' : ''}"><i></i></span>`).join('');
-    const back = run.mode === 'unit' ? 'unit' : run.mode === 'stage' && q.s === 'soc' ? 'soc' : 'home';
+    const back = run.mode === 'unit' ? 'unit' : (run.mode === 'stage' && q.s === 'soc') || run.mode === 'hmix' || run.mode === 'gmix' ? 'soc' : 'home';
     main.innerHTML = `${header(q.s, `${q.s === 'soc' ? '📖' : '🔎'} ${SUB[q.s].name}`, back, chip)}
       <div class="route"><span class="fl">🚩</span><div class="dots">${dots}</div><span class="cnt">${run.i + 1}/${n}</span></div>
       <div class="bubble">${q.img ? `<img class="qimg" src="${esc(q.img)}" alt="${esc(q.imgAlt || '')}">` : ''}<h2 id="qtext" class="${q.q.length > 48 ? 'long' : q.q.length > 26 ? 'mid' : ''}">${esc(q.q)}</h2></div>
@@ -242,11 +287,12 @@
       const f = findUnit(r.unitId), need = Math.ceil(n * 0.75), e = st.unit[r.unitId] = st.unit[r.unitId] || { right: [], pass: false };
       if (r.ok >= need) { const first = !e.pass; e.pass = true; save(); msg = first ? `🎉 「${f.u.name}」クリア！ ★` : `「${f.u.name}」をまた突破！`; }
       else msg = `あと${need - r.ok}問で「${f.u.name}」クリアです。解説を読んで、もう一度挑戦しよう。`;
-      again = `<button class="go" data-unit="${r.unitId}">もう一度 ›</button>`;
+      const nu = r.ok >= need ? nextUnit() : null; again = nu && nu.u.id !== r.unitId ? `<button class="go" data-seq>つぎの単元へ ›</button><button class="go y" data-unit="${r.unitId}">もう一度</button>` : `<button class="go" data-unit="${r.unitId}">もう一度 ›</button>`;
     } else if (r.mode === 'weak') { msg = r.wrong.length ? 'にがて問題は、くり返すと身につくよ。まちがえた問題は復習にたまりました。' : 'にがて問題をぜんぶ正解！すごい！'; again = '<button class="go" data-weak>もう一度 ›</button>'; }
+    else if (r.mode === 'hmix' || r.mode === 'gmix') { msg = r.wrong.length ? 'まちがえた問題は復習にたまりました。' : 'おまかせ、ぜんぶ正解！すごい！'; again = `<button class="go" data-${r.mode}>もう一度おまかせ ›</button>`; }
     else msg = r.wrong.length ? 'まだ復習が必要な問題が残っています。' : '復習した問題はぜんぶ正解！';
     const revN = st.review.filter((id) => byId[id]).length;
-    const toList = r.mode === 'unit' ? `<button class="go y" data-group="${findUnit(r.unitId).g.key}">単元いちらん</button>` : r.mode === 'weak' || (r.mode === 'stage' && r.s === 'soc') ? '<button class="go y" data-go="soc">社会へ</button>' : '';
+    const toList = r.mode === 'unit' ? `<button class="go y" data-group="${findUnit(r.unitId).g.key}">単元いちらん</button>` : r.mode === 'weak' || r.mode === 'hmix' || r.mode === 'gmix' || (r.mode === 'stage' && r.s === 'soc') ? '<button class="go y" data-go="soc">社会へ</button>' : '';
     main.innerHTML = `<div class="res">
       <div class="big-img">${perfect ? img('h_burst') : img(r.ok >= n / 2 ? 'h_happy' : 'h_wave', '', '')}</div>
       <h2>${perfect ? '✨ ぜんぶ せいかい！ ✨' : '結果'}</h2>
@@ -264,6 +310,87 @@
       <div class="sec">社会 時代べつ</div><div class="list" style="gap:8px">${rows}</div>
       <div class="acts"><button class="link" data-reset>進度をリセット</button></div>`;
   }
+
+  // ---- プロフィール ----
+  let draft = null;
+  const gname = (g) => (g === 'j' ? '中学生' : '小学生');
+  function setup(arg) {
+    run = null;
+    draft = draft && arg === undefined ? draft : { mode: (arg && arg.mode) || 'new', name: (arg && arg.name) || '', color: (arg && arg.color) || PCOLORS[0], grade: (arg && arg.grade) || 'e' };
+    const d = draft, first = d.mode === 'new';
+    main.innerHTML = `<div class="setup">
+      ${first ? '<img class="su-img" src="img/h_wave.png" alt="">' : `<button class="back" data-pcancel aria-label="もどる">‹</button>`}
+      <h1>${first ? 'はじめまして！' : d.mode === 'add' ? 'あたらしい人' : 'へんしゅう'}</h1>
+      <label class="fld">なまえ<input id="pname" maxlength="8" autocomplete="off" value="${esc(d.name)}" placeholder="ひらがなでOK"></label>
+      <div class="fld">いろ<div class="colors">${PCOLORS.map((c) => `<button data-pcolor="${c}" style="background:${c}" class="${d.color === c ? 'on' : ''}" aria-label="いろ"></button>`).join('')}</div></div>
+      <div class="fld">学年<div class="gbtns"><button data-pgrade="e" class="${d.grade === 'e' ? 'on' : ''}">小学生</button><button data-pgrade="j" class="${d.grade === 'j' ? 'on' : ''}">中学生</button></div></div>
+      <div id="suerr" class="suerr" aria-live="polite"></div>
+      <button class="go" data-psave>${first ? 'はじめる' : 'きめた'} ›</button>
+      ${d.mode === 'edit' && Object.keys(root.profiles).length > 1 ? '<button class="link" data-pdel>このプロフィールを消す</button>' : ''}</div>`;
+  }
+  function profileDialog() {
+    const ps = Object.values(root.profiles);
+    dialog.innerHTML = `<h2>だれが遊ぶ？</h2>
+      <div class="plist">${ps.map((p) => `<button class="prof ${p.id === st.id ? 'on' : ''}" data-prof="${p.id}"><i style="background:${p.color}"></i><span>${esc(p.name || 'なまえ')}<small>${gname(p.grade)} ★${p.stars}</small></span>${p.id === st.id ? '<b>✓</b>' : ''}</button>`).join('')}</div>
+      <div class="acts" style="flex-direction:column">
+        ${ps.length < MAXP ? '<button class="go y" data-pnew>＋ あたらしい人</button>' : ''}
+        <button class="go y" data-pedit>✎ いまの人をへんしゅう</button>
+        <button class="go y" data-ptrans>きろくのコピー・よみこみ</button>
+        <button class="go" data-close>とじる</button></div>`;
+    dialog.showModal ? dialog.showModal() : dialog.setAttribute('open', '');
+  }
+  const encode = () => { const { id, ...p } = st; return 'TD1.' + btoa(unescape(encodeURIComponent(JSON.stringify(p)))); };
+  function transferDialog(msg) {
+    dialog.innerHTML = `<h2>きろくのコピー・よみこみ</h2>
+      <p style="font-size:13px;color:var(--ink2);margin:0 0 6px">「${esc(st.name)}」のきろくを、ほかの端末に引きつぎます。</p>
+      <div class="sec" style="margin:6px 0">① この端末のきろくをコピー</div>
+      <textarea id="tcode" readonly rows="3" style="width:100%;font-size:11px">${encode()}</textarea>
+      <div class="acts"><button class="go y" data-pcopy>コピーする</button></div>
+      <div class="sec" style="margin:10px 0 6px">② ほかの端末のきろくをよみこむ</div>
+      <textarea id="tin" rows="3" placeholder="ここに貼りつけ" style="width:100%;font-size:11px"></textarea>
+      <div class="acts"><button class="go y" data-pimport>よみこむ</button></div>
+      <div id="tmsg" class="suerr" aria-live="polite">${msg || ''}</div>
+      <div class="acts"><button class="go" data-close>とじる</button></div>`;
+    dialog.showModal ? (dialog.open || dialog.showModal()) : dialog.setAttribute('open', '');
+  }
+  const closeDlg = () => (dialog.close ? dialog.close() : dialog.removeAttribute('open'));
+  const switchTo = (id) => { if (!root.profiles[id]) return; st = root.profiles[id]; root.active = id; save(); bgmStop(); if (st.settings.bgm) bgmStart(); closeDlg(); draft = null; socTab = null; go('home'); };
+  document.addEventListener('input', (e) => { if (e.target.id === 'pname' && draft) draft.name = e.target.value; });
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    const d = t.dataset;
+    if (d.prof) return switchTo(d.prof);
+    if ('pnew' in d) { closeDlg(); draft = null; return go('setup', { mode: 'add', color: PCOLORS[Object.keys(root.profiles).length % PCOLORS.length] }); }
+    if ('pedit' in d) { closeDlg(); draft = null; return go('setup', { mode: 'edit', name: st.name, color: st.color, grade: st.grade }); }
+    if ('ptrans' in d) return transferDialog();
+    if ('pcancel' in d) { draft = null; return go('home'); }
+    if (d.pcolor) { draft.color = d.pcolor; draft.name = ($('#pname') || {}).value || draft.name; return setup(); }
+    if (d.pgrade) { draft.grade = d.pgrade; draft.name = ($('#pname') || {}).value || draft.name; return setup(); }
+    if ('psave' in d) {
+      const name = (($('#pname') || {}).value || '').trim().slice(0, 8);
+      if (!name) { $('#suerr').textContent = 'なまえを入れてね'; return; }
+      const dr = draft; draft = null;
+      if (dr.mode === 'new') { Object.assign(st, { name, color: dr.color, grade: dr.grade }); isNew = false; }
+      else if (dr.mode === 'add') { const p = pdef(name, dr.grade, dr.color); p.settings = { ...st.settings }; root.profiles[p.id] = p; st = p; }
+      else { const ch = st.grade !== dr.grade; if (ch && !confirm('学年をかえると、理科・社会のステップが はじめからになります。よろしいですか？')) { draft = dr; return; } Object.assign(st, { name, color: dr.color, grade: dr.grade }); if (ch) { st.lv = { sci: 0, soc: 0 }; st.lastUnit = null; st.last = null; } }
+      socTab = null; save(); return go('home');
+    }
+    if ('pdel' in d) { if (confirm(`「${st.name}」のプロフィールときろくを消します。よろしいですか？`)) { delete root.profiles[st.id]; draft = null; return switchTo(Object.keys(root.profiles)[0]); } return; }
+    if ('pcopy' in d) { const ta = $('#tcode'); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} try { navigator.clipboard && navigator.clipboard.writeText(ta.value); ok = true; } catch (er) {} $('#tmsg').textContent = ok ? 'コピーしました。ほかの端末の「よみこむ」に貼りつけてね。' : '文字を長押しして、コピーしてね。'; return; }
+    if ('pimport' in d) {
+      const code = (($('#tin') || {}).value || '').trim();
+      try {
+        if (!code.startsWith('TD1.')) throw 0;
+        const p = JSON.parse(decodeURIComponent(escape(atob(code.slice(4)))));
+        if (!p || typeof p !== 'object' || typeof p.unit !== 'object') throw 0;
+        const room = Object.keys(root.profiles).length < MAXP;
+        if (!room && !confirm(`いまの人（${st.name}）のきろくを、よみこんだ内容でおきかえます。よろしいですか？`)) return;
+        const n = clean(p, pdef());
+        if (room) { n.id = pid(); root.profiles[n.id] = n; st = n; } else { n.id = st.id; st = n; root.profiles[n.id] = n; }
+        root.active = st.id; save(); closeDlg(); socTab = null; return go('home');
+      } catch (er) { const m = $('#tmsg'); if (m) m.textContent = 'よみこめませんでした。コードを、ぜんぶ貼りつけたか確かめてね。'; return; }
+    }
+  });
 
   // ---- 設定 ----
   function settings() {
@@ -318,8 +445,13 @@
     if ('quit' in d) { let ok = true; try { ok = confirm('ここまでの問題をやめて、表紙にもどりますか？'); } catch (e) {} if (ok) { stopSpeak(); stopListen(); go('home'); } return; }
     if (d.go) return go(d.go === 'unit' ? 'units' : d.go, d.go === 'unit' && run && run.unitId ? findUnit(run.unitId).g.key : undefined);
     if (d.nav === 'settings') return settings();
-    if (d.grade) { setGrade(d.grade); return go('home'); }
+    if (d.nav === 'profile') return profileDialog();
     if (d.start) return startStage(d.start);
+    if (d.tab) { socTab = d.tab; return soc(); }
+    if (t.hasAttribute('data-seq')) return startSeq();
+    if (t.hasAttribute('data-cont')) return startCont();
+    if (t.hasAttribute('data-hmix')) return startHmix();
+    if (t.hasAttribute('data-gmix')) return startGmix();
     if (d.group) return go('units', d.group);
     if (d.unit) return startUnit(d.unit);
     if (t.hasAttribute('data-weak')) return startWeak();
@@ -330,12 +462,12 @@
     if (t.hasAttribute('data-reread')) return readQuestion();
     if (t.hasAttribute('data-voice')) return voice();
     if (t.hasAttribute('data-close')) return dialog.close ? dialog.close() : dialog.removeAttribute('open');
-    if (t.hasAttribute('data-reset') && confirm('集めた星・進度・復習をリセットします。よろしいですか？')) { Object.assign(st, gdef()); save(); go('home'); }
+    if (t.hasAttribute('data-reset') && confirm('集めた星・進度・復習をリセットします。よろしいですか？')) { Object.assign(st, { lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, last: null, lastUnit: null }); save(); go('home'); }
   });
   dialog.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; st.settings[k] = e.target.checked; save(); if (!e.target.checked && k === 'speak') stopSpeak(); if (e.target.checked && k === 'sound') beep('ok'); if (k === 'bgm') { e.target.checked ? bgmStart() : bgmStop(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopSpeak(); stopListen(); bgmStop(); } else if (st.settings.bgm) bgmStart(); });
   window.addEventListener('pagehide', () => { stopSpeak(); stopListen(); });
 
-  go('home');
+  if (isNew) go('setup'); else go('home');
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
