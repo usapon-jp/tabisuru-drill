@@ -107,7 +107,7 @@ input{width:24px;height:24px;accent-color:#c98a4a}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fb .ch-img .p{display:none}}
 
 .fb .rib{display:block;-webkit-mask-image:radial-gradient(ellipse 62% 70% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 62% 70% at 50% 50%,#000 70%,transparent 100%)}
-.pill .ic img,.row .ic img,.unit .ic img{mix-blend-mode:multiply}
+.pill .ic img,.row .ic img,.unit .ic img{}
 .bubble h2.long{font-size:20px;line-height:1.6}.bubble h2.mid{font-size:22px}
 .scene{margin:6px 16px 8px;height:92px}
 .row .nm.sm{font-size:16px}
