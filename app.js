@@ -136,14 +136,96 @@
   function trackStudy() {
     if (run && ['quiz', 'feedback'].includes(view) && !document.hidden) run.studyStarted = Date.now();
   }
-  const go = (name, arg) => {
+  // 問題・解説・結果は同じ履歴にまとめ、戻る操作で結果を再計算しない。
+  const playViews = new Set(['quiz', 'feedback', 'result']);
+  const navigationId = Math.random().toString(36).slice(2);
+  let trail = [], requestedRoute = null;
+  const currentRoute = () => trail[trail.length - 1];
+  const sameRoute = (a, b) => a?.name === b.name && a.arg === b.arg;
+  function storeTrail(routes, replace) {
+    trail = routes;
+    const state = { tabisuru: { id: navigationId, trail } };
+    if (replace) history.replaceState(state, '');
+    else history.pushState(state, '');
+  }
+  function render(name, arg) {
     flushStudy();
+    if (!playViews.has(name)) run = null;
+    if (name === 'journey' && view !== 'journey') journeyDay = '';
     stopSpeak(); stopListen(); view = name; viewArg = arg; window.scrollTo(0, 0);
     ({ home, soc, units, quiz, feedback, result, records, setup, journey })[name](arg);
     trackStudy();
-  };
+    if (name === 'home' && st.tourPending) openTutorial();
+  }
+  function go(name, arg) {
+    const route = playViews.has(name) ? { name: 'learning' } : { name, arg };
+    const current = currentRoute();
+    if (!current || (name === 'home' && trail[0].name === 'setup')) {
+      storeTrail([route], true);
+    } else if (!sameRoute(current, route)) {
+      // 設定画面から別の画面を開いたときは、閉じたダイアログを履歴に残さない。
+      // 手帳内のタブは、ひとつずつ戻れるよう履歴に残す。
+      const match = name === 'journey' ? -1 : trail.findLastIndex((entry) => sameRoute(entry, route));
+      if (match >= 0) {
+        requestedRoute = route;
+        history.go(match - trail.length + 1);
+        return;
+      }
+      const replace = current.name === 'dialog';
+      storeTrail([...(replace ? trail.slice(0, -1) : trail), route], replace);
+    }
+    if (name === view && viewArg === arg && name === 'journey') return;
+    render(name, arg);
+  }
+  function back(fallback, arg) {
+    if (trail.length > 1) history.back();
+    else go(fallback, arg);
+  }
+  function showDialog(kind, arg) {
+    const current = currentRoute();
+    if (current.name !== 'dialog' || current.kind !== kind || current.arg !== arg) {
+      const replace = current.name === 'dialog';
+      storeTrail([...(replace ? trail.slice(0, -1) : trail), { name: 'dialog', kind, arg }], replace);
+    }
+    if (!dialog.open) {
+      if (dialog.showModal) dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+  }
+  window.addEventListener('popstate', (event) => {
+    const requested = requestedRoute;
+    requestedRoute = null;
+    const previous = currentRoute();
+    const previousScreen = previous?.name === 'dialog' ? trail[trail.length - 2] : previous;
+    const entry = event.state?.tabisuru;
+    if (entry?.id !== navigationId) {
+      closeDlg();
+      const rootScreen = isNew ? 'setup' : 'home';
+      storeTrail([{ name: rootScreen }], true);
+      return render(rootScreen);
+    }
+    trail = entry.trail;
+    const route = currentRoute();
+    const screen = route.name === 'dialog' ? trail[trail.length - 2] : route;
+    if (dialog.open) closeDlg();
+    if (!sameRoute(previousScreen, screen) || sameRoute(requested, screen)) {
+      if (screen.name === 'learning') {
+        // ブラウザの「進む」で以前の結果に戻っても、学習記録は二度付けない。
+        if (!playViews.has(view)) {
+          const source = trail[trail.indexOf(screen) - 1];
+          render(source.name, source.arg);
+        }
+      } else {
+        draft = null;
+        render(screen.name, screen.arg);
+      }
+    }
+    if (route.name === 'dialog') {
+      ({ profile: profileDialog, outfits: openOutfits, transfer: transferDialog, settings })[route.kind](route.arg);
+    }
+  });
 
-  const header = (cls, title, back, chip, deco) => `<div class="hd ${cls}">${deco || ''}<button class="back" data-go="${back}" aria-label="もどる">‹</button><span class="ttl">${title}</span>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>`;
+  const header = (cls, title, back, chip, deco, showBack = false) => `<div class="hd ${cls}">${deco || ''}<button class="back${showBack ? ' back-text' : ''}" data-go="${back}" data-history-back aria-label="もどる">${showBack ? '<span aria-hidden="true">‹</span> もどる' : '‹'}</button><span class="ttl">${title}</span>${chip ? `<span class="chip">${esc(chip)}</span>` : ''}</div>`;
 
   const profilePortrait = (profile, size = '') => {
     const color = PCOLORS.includes(profile.color) ? profile.color : PCOLORS[0];
@@ -195,10 +277,13 @@
   function journey(page) {
     if (page) {
       journeyPage = page;
-      journeyDay = syncVisit();
-      journeyMonth = journeyDay.slice(0, 7);
+      const key = syncVisit();
+      if (!journeyDay) {
+        journeyDay = key;
+        journeyMonth = key.slice(0, 7);
+      }
     }
-    main.innerHTML = `${header('soc', '🍃 たびの手帳', 'home')}
+    main.innerHTML = `${header('soc', '🍃 たびの手帳', 'home', '', '', true)}
       <div class="tabs" aria-label="たびの手帳">
         <button data-journey="calendar" class="${journeyPage === 'calendar' ? 'on' : ''}" aria-pressed="${journeyPage === 'calendar'}">カレンダー</button>
         <button data-journey="trophies" class="${journeyPage === 'trophies' ? 'on' : ''}" aria-pressed="${journeyPage === 'trophies'}">トロフィー</button>
@@ -252,13 +337,13 @@
       return `<button class="unit" data-unit="${u.id}"><span class="ic">${ic}</span><span class="nm">${u.name}<small>${ok} / ${n}問せいかい</small></span>${starHtml(starsOf(u))}</button>`;
     }).join('');
     const bottom = g.key === 'edo' ? `<div class="btm">${img('edo_bottom')}</div>` : `<div class="btm" aria-hidden="true"><div class="scene">${A.sceneOf(g.units[0].scene || g.scene)}</div></div>`;
-    main.innerHTML = `<div class="hd" style="background:${g.color}">${deco}<button class="back" data-go="soc" aria-label="もどる">‹</button><span class="ttl">${g.name}</span></div>
+    main.innerHTML = `<div class="hd" style="background:${g.color}">${deco}<button class="back" data-go="soc" data-history-back aria-label="もどる">‹</button><span class="ttl">${g.name}</span></div>
       <div class="list" style="gap:10px">${us}</div>${bottom}`;
   }
 
   // ---- 出題 ----
   function start(s, mode, items, unitId) {
-    if (!items.length) return home();
+    if (!items.length) return go('home');
     const key = today();
     run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null,
       studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
@@ -438,7 +523,7 @@
         <button class="go y" data-pedit>✎ いまの人をへんしゅう</button>
         <button class="go y" data-ptrans>きろくのコピー・よみこみ</button>
         <button class="go" data-close>とじる</button></div>`;
-    dialog.showModal ? dialog.showModal() : dialog.setAttribute('open', '');
+    showDialog('profile');
   }
   let outfitDraft = null;
   function renderOutfits() {
@@ -448,10 +533,11 @@
     outfitDraft = { ...st.avatar, outfit: Avatar.knownLook(key) ? key : st.avatar.outfit };
     renderOutfits();
     dialog.setAttribute('aria-labelledby', 'outfit-title');
-    if (!dialog.open) dialog.showModal();
+    showDialog('outfits', key);
     dialog.querySelector('[data-try-outfit][aria-pressed="true"]').focus();
   }
   dialog.addEventListener('close', () => {
+    if (dialog.open) return;
     outfitDraft = null;
     dialog.removeAttribute('aria-labelledby');
   });
@@ -467,9 +553,19 @@
       <div class="acts"><button class="go y" data-pimport>よみこむ</button></div>
       <div id="tmsg" class="suerr" aria-live="polite">${msg || ''}</div>
       <div class="acts"><button class="go" data-close>とじる</button></div>`;
-    dialog.showModal ? (dialog.open || dialog.showModal()) : dialog.setAttribute('open', '');
+    showDialog('transfer');
   }
-  const closeDlg = () => (dialog.close ? dialog.close() : dialog.removeAttribute('open'));
+  function closeDlg(returnToScreen = false) {
+    if (returnToScreen && currentRoute()?.name === 'dialog') return history.back();
+    if (dialog.open) {
+      if (dialog.close) dialog.close();
+      else dialog.removeAttribute('open');
+    }
+  }
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeDlg(true);
+  });
   const switchTo = (id) => { if (!root.profiles[id]) return; st = root.profiles[id]; root.active = id; save(); bgmStop(); if (st.settings.bgm) bgmStart(); closeDlg(); draft = null; socTab = null; go('home'); };
   document.addEventListener('input', (e) => { if (e.target.id === 'pname' && draft) draft.name = e.target.value; });
   document.addEventListener('click', (e) => {
@@ -485,15 +581,14 @@
     }
     if ('applyOutfit' in d && outfitDraft && Avatar.owns(st.avatar, outfitDraft.outfit)) {
       applyAvatar(outfitDraft.outfit, outfitDraft.scarf);
-      closeDlg();
-      $('.who')?.focus({ preventScroll: true });
+      closeDlg(true);
       return;
     }
     if (d.prof) return switchTo(d.prof);
     if ('pnew' in d) { closeDlg(); draft = null; return go('setup', { mode: 'add', color: PCOLORS[Object.keys(root.profiles).length % PCOLORS.length] }); }
     if ('pedit' in d) { closeDlg(); draft = null; return go('setup', { mode: 'edit', name: st.name, color: st.color, grade: st.grade }); }
     if ('ptrans' in d) return transferDialog();
-    if ('pcancel' in d) { draft = null; return go('home'); }
+    if ('pcancel' in d) { draft = null; return back('home'); }
     if (d.pcolor) {
       draft.color = d.pcolor;
       draft.name = $('#pname').value;
@@ -510,9 +605,7 @@
       else if (dr.mode === 'add') { const p = pdef(name, dr.grade, dr.color); p.settings = { ...st.settings }; root.profiles[p.id] = p; st = p; }
       else { const ch = st.grade !== dr.grade; if (ch && !confirm('学年をかえると、理科・社会のステップが はじめからになります。よろしいですか？')) { draft = dr; return; } Object.assign(st, { name, color: dr.color, grade: dr.grade }); if (ch) { st.lv = { sci: 0, soc: 0 }; st.lastUnit = null; st.last = null; } }
       if (dr.mode !== 'edit') st.tourPending = true;
-      socTab = null; save(); go('home');
-      if (st.tourPending) openTutorial();
-      return;
+      socTab = null; save(); return go('home');
     }
     if ('pdel' in d) { if (confirm(`「${st.name}」のプロフィールときろくを消します。よろしいですか？`)) { delete root.profiles[st.id]; draft = null; return switchTo(Object.keys(root.profiles)[0]); } return; }
     if ('pcopy' in d) { const ta = $('#tcode'); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} try { navigator.clipboard && navigator.clipboard.writeText(ta.value); ok = true; } catch (er) {} $('#tmsg').textContent = ok ? 'コピーしました。ほかの端末の「よみこむ」に貼りつけてね。' : '文字を長押しして、コピーしてね。'; return; }
@@ -541,7 +634,7 @@
       ${row('speak', '問題を読み上げる', tts ? '' : '<br><small>この端末では使えません</small>')}
       <p style="font-size:13px;color:var(--ink2)">声で答えるときは、問題画面の「🎤 声で答える」を押したときだけマイクを使います。</p>
       <div class="acts"><button class="go" data-close>とじる</button></div>`;
-    dialog.showModal ? dialog.showModal() : dialog.setAttribute('open', '');
+    showDialog('settings');
   }
 
   // ---- 声で答える ----
@@ -602,7 +695,11 @@
       main.querySelector('[data-journey-day][aria-pressed="true"]').focus({ preventScroll: true });
       return;
     }
-    if (d.go) return go(d.go === 'unit' ? 'units' : d.go, d.go === 'unit' && run && run.unitId ? findUnit(run.unitId).g.key : undefined);
+    if (d.go) {
+      const name = d.go === 'unit' ? 'units' : d.go;
+      const arg = d.go === 'unit' && run && run.unitId ? findUnit(run.unitId).g.key : undefined;
+      return t.hasAttribute('data-history-back') ? back(name, arg) : go(name, arg);
+    }
     if (d.nav === 'settings') return settings();
     if (d.nav === 'profile') return profileDialog();
     if (d.start) return startStage(d.start);
@@ -620,7 +717,7 @@
     if (t.hasAttribute('data-retry')) return retry();
     if (t.hasAttribute('data-reread')) return readQuestion();
     if (t.hasAttribute('data-voice')) return voice();
-    if (t.hasAttribute('data-close')) return dialog.close ? dialog.close() : dialog.removeAttribute('open');
+    if (t.hasAttribute('data-close')) return closeDlg(true);
     if (t.hasAttribute('data-reset') && confirm('集めた星・進度・復習・たびの手帳をリセットします。よろしいですか？')) { Object.assign(st, { lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, last: null, lastUnit: null }); save(); go('home'); }
   });
   dialog.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; st.settings[k] = e.target.checked; save(); if (!e.target.checked && k === 'speak') stopSpeak(); if (e.target.checked && k === 'sound') beep('ok'); if (k === 'bgm') { e.target.checked ? bgmStart() : bgmStop(); } });
@@ -636,10 +733,6 @@
     }
   });
   window.addEventListener('pagehide', flushStudy);
-  if (isNew) go('setup');
-  else {
-    go('home');
-    if (st.tourPending) openTutorial();
-  }
+  go(isNew ? 'setup' : 'home');
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

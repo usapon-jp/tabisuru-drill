@@ -12,6 +12,8 @@ img{display:block;max-width:100%}
 .hd .deco{position:absolute;right:0;top:0;height:100%;width:auto;mask-image:linear-gradient(90deg,transparent,#000 30%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 30%)}
 .hd .chip{margin-left:6px;background:#fffaf0cc;border:2px solid #e9cfae;border-radius:999px;padding:1px 14px;font-size:14px;font-weight:700;position:relative}
 .back{flex:none;display:grid;place-items:center;width:42px;height:42px;border:2px solid var(--line);border-radius:50%;background:var(--paper);font-size:22px;font-weight:900;position:relative;box-shadow:0 2px 0 var(--shade)}
+.back.back-text{width:auto;min-height:44px;display:inline-flex;gap:4px;padding:0 10px;border-radius:999px;font-size:14px;white-space:nowrap}
+.back-text span{font-size:22px;line-height:1}
 .hd.sci{background:#e5e8b8}.hd.soc{background:var(--peach)}
 .gear{position:absolute;right:12px;top:12px;z-index:3;width:42px;height:42px;border-radius:50%;background:#fffaf0cc;border:2px solid var(--line);display:grid;place-items:center;font-size:19px}
 /* ホーム */
