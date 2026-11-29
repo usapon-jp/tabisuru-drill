@@ -21,7 +21,7 @@
       <div class="tour-card">
         <div class="tour-control"><span class="tour-count" aria-live="polite"></span><button class="tool" data-tour-close>とばす</button></div>
         <h2 id="tour-title"></h2><p id="tour-copy"></p>
-        ${gift ? `<div class="tour-gift" hidden>${gift.preview}<button class="tool" data-tour-wear>マフラーをつける</button></div>` : ''}
+        ${gift ? '<div class="tour-gift" hidden><span class="tour-gift-preview"></span><button class="tool" data-tour-wear>マフラーをつける</button></div>' : ''}
         <div class="tour-actions"><button class="tool" data-tour-back>もどる</button><button class="go" data-tour-next>つぎへ ›</button></div>
       </div>`;
     const find = (selector) => tour.querySelector(selector);
@@ -31,6 +31,7 @@
     const next = find('[data-tour-next]');
     const giftRow = find('.tour-gift');
     const wear = find('[data-tour-wear]');
+    const giftPreview = find('.tour-gift-preview');
     const resume = document.activeElement;
     let index = 0;
     function position() {
@@ -47,6 +48,7 @@
       back.disabled = index === 0;
       if (giftRow) {
         giftRow.hidden = index !== 0;
+        if (index === 0) giftPreview.innerHTML = gift.preview();
         wear.textContent = giftWorn ? 'マフラーをつけたよ' : 'マフラーをつける';
         wear.disabled = giftWorn;
       }

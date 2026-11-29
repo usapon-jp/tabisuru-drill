@@ -313,33 +313,18 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .haniwa-scarf{
   position:absolute;
   z-index:1;
-  top:var(--scarf-top,46%);
-  left:var(--scarf-left,27%);
-  width:var(--scarf-width,46%);
-  height:10%;
-  border-radius:23% 21% 44% 42% / 35% 30% 63% 62%;
-  border:max(1px,1.2cqi) solid var(--scarf-edge);
-  transform:rotate(-5deg);
-  background:linear-gradient(177deg,var(--scarf-light),var(--scarf-color) 60%,var(--scarf-shade));
-  box-shadow:0 .9cqi 0 #58362822;
+  top:var(--scarf-top,44%);
+  left:var(--scarf-left,22.5%);
+  width:var(--scarf-width,55%);
+  aspect-ratio:512 / 297;
+  background:url("img/avatar_scarf.png") center top / contain no-repeat;
   pointer-events:none;
 }
-.haniwa-scarf::after{
-  content:"";
-  position:absolute;
-  top:45%;
-  left:15%;
-  width:27%;
-  height:125%;
-  border-radius:22% 19% 19% 20%;
-  border:max(1px,1cqi) solid var(--scarf-edge);
-  transform:rotate(8deg);
-  background:linear-gradient(92deg,var(--scarf-light),var(--scarf-color) 60%,var(--scarf-shade));
-}
-.scarf-red{--scarf-light:#e69170;--scarf-color:#ca674b;--scarf-shade:#b1543f;--scarf-edge:#814935}
-.scarf-green{--scarf-light:#b7cb88;--scarf-color:#86a563;--scarf-shade:#6c884e;--scarf-edge:#596e3d}
+.scarf-green{filter:hue-rotate(68deg) saturate(.75) brightness(1.05)}
 .outfit-sprout{--scarf-top:55%;--scarf-left:24%;--scarf-width:50%}
-.outfit-heian{--scarf-top:41%;--scarf-left:25%;--scarf-width:41%}
+.outfit-heian{--scarf-top:39.5%;--scarf-left:21.5%;--scarf-width:45%}
+.outfit-star{--scarf-top:48.5%;--scarf-left:28.5%;--scarf-width:40%}
+.outfit-traveler{--scarf-top:48%;--scarf-left:27.5%;--scarf-width:43%}
 .outfit-picker h2{text-align:center;margin:0}
 .outfit-preview{padding-top:8px}
 .outfit-selected{min-height:48px;margin:4px 0 6px;text-align:center}
@@ -397,7 +382,6 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .outfit-options button:has(.portrait-locked){border-style:dashed}
 .outfit-picker .portrait-large{width:min(126px,100%)}
 .trophy-souvenir{min-height:44px;padding:2px 0;color:#715237;font-size:12px}
-.outfit-star,.outfit-traveler{--scarf-top:49%;--scarf-left:29%;--scarf-width:41%}
 
 /* 登録記念のおみやげ */
 .tour-card{max-height:calc(100% - 32px);overflow:auto}

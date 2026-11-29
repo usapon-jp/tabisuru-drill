@@ -179,7 +179,7 @@
     window.PD_TUTORIAL.open({
       gift: st.tourPending ? {
         worn: st.avatar.scarf === scarf,
-        preview: Avatar.portrait({ ...st.avatar, scarf }, '', 'portrait-gift'),
+        preview: () => Avatar.portrait(st.avatar, '', 'portrait-gift'),
         onWear: () => applyAvatar(st.avatar.outfit, scarf)
       } : null,
       onClose: () => {
