@@ -1,9 +1,12 @@
 // 埴輪のきせかえ。旅のおみやげとマフラーは別々に記録する。
 (() => {
+  const J = window.PD_JOURNEY;
   const looks = {
     plain: { name: 'いつもの埴輪', image: 'avatar_plain', place: 'はじまりの姿' },
     sprout: { name: 'ふたばのぼうし', image: 'avatar_sprout', place: '植物の国', how: '植物の問題に1問正解する' },
-    heian: { name: '十二単', image: 'avatar_heian', place: '平安の都', how: '「国風文化」をクリアする', junior: '「律令国家と貴族」をクリアする' }
+    heian: { name: '十二単', image: 'avatar_heian', place: '平安の都', how: '「国風文化」をクリアする', junior: '「律令国家と貴族」をクリアする' },
+    star: { name: '星あかりのぼうし', image: 'avatar_star', place: '5分クエスト', how: '好きな教科を5分といて、クエストシールを1枚集める' },
+    traveler: { name: '旅びとの笠', image: 'avatar_traveler', place: 'たびの手帳', how: 'トロフィー「たびの手帳」をもらう', trophy: 'visits' }
   };
   const scarves = { none: 'なし', red: 'あか', green: 'みどり' };
   // 出題の並びや文面の変更で、別の問題が報酬対象になるのを防ぐ。
@@ -33,11 +36,31 @@
   }
   const correct = (avatar, questionId) => plantQuestions.has(questionId) ? unlock(avatar, 'sprout') : '';
   const passed = (avatar, unitId) => heianUnits.has(unitId) ? unlock(avatar, 'heian') : '';
+  const souvenirs = Object.entries(looks).filter(([key]) => key !== 'plain');
+  const collection = (avatar) => ({ owned: avatar.earned.length, total: souvenirs.length });
+  function sync(profile) {
+    const unlocked = [];
+    if (!owns(profile.avatar, 'star') && J.earnedStudySeal(profile)) unlocked.push(unlock(profile.avatar, 'star'));
+    for (const [key, look] of souvenirs) {
+      if (look.trophy && !owns(profile.avatar, key) && J.trophy(profile, look.trophy).earned) unlocked.push(unlock(profile.avatar, key));
+    }
+    return unlocked.filter(Boolean);
+  }
+  const trophyLinks = (avatar) => Object.fromEntries(souvenirs.filter(([, look]) => look.trophy)
+    .map(([key, look]) => [look.trophy, { key, name: owns(avatar, key) ? `${look.name}を着てみる` : 'おみやげを見る' }]));
+  function hint(profile, key) {
+    if (key === 'star') return `きょうは ${J.studyMinutes(profile, J.dayKey(new Date()))}/5分`;
+    if (looks[key].trophy) {
+      const trophy = J.trophy(profile, looks[key].trophy);
+      return `おとずれた日 ${Math.min(trophy.goal, trophy.progress)}/${trophy.goal}日`;
+    }
+    return '';
+  }
 
-  function portrait(avatar, color = '', size = '') {
+  function portrait(avatar, color = '', size = '', hidden = false) {
     const { outfit, scarf } = avatar;
     const style = color ? ` style="--avatar-bg:${color}"` : '';
-    return `<span class="haniwa-portrait ${size} outfit-${outfit}"${style}><img src="img/${looks[outfit].image}.png" alt="" width="360" height="360">${scarf === 'none' ? '' : `<span class="haniwa-scarf scarf-${scarf}" aria-hidden="true"></span>`}</span>`;
+    return `<span class="haniwa-portrait ${size} outfit-${outfit}${hidden ? ' portrait-locked' : ''}"${style}><img src="img/${looks[outfit].image}.png" alt="" width="360" height="360">${hidden ? '<span class="portrait-question" aria-hidden="true">?</span>' : scarf === 'none' ? '' : `<span class="haniwa-scarf scarf-${scarf}" aria-hidden="true"></span>`}</span>`;
   }
 
   function picker(profile, draft) {
@@ -45,13 +68,25 @@
     const look = looks[outfit];
     const owned = owns(profile.avatar, outfit);
     const requirement = profile.grade === 'j' && look.junior ? look.junior : look.how;
+    const count = collection(profile.avatar);
+    const remaining = count.total - count.owned;
+    const progress = owned ? '' : hint(profile, outfit);
     return `<div class="outfit-picker">
       <h2 id="outfit-title">埴輪のきせかえ</h2>
-      <div class="outfit-preview">${portrait(draft, '', 'portrait-large')}</div>
-      <p class="outfit-selected" aria-live="polite"><strong>${look.name}</strong><small>${look.place}${owned ? '' : ` ・ ${requirement}ともらえるよ`}</small></p>
-      <div class="outfit-options" role="group" aria-label="旅のおみやげ">
-        ${Object.entries(looks).map(([key, item]) => `<button data-try-outfit="${key}" aria-pressed="${outfit === key}">
-          ${portrait({ outfit: key, scarf: 'none' }, '', 'portrait-option')}<span>${item.name}</span><small>${owns(profile.avatar, key) ? 'えらべる' : 'ためし着'}</small></button>`).join('')}
+      <div class="outfit-collection"><span>たびのおみやげ <strong>${count.owned}/${count.total}</strong></span><span>${remaining ? `あと${remaining}つ` : 'ぜんぶみつけた！'}</span></div>
+      <div class="outfit-preview">${portrait(draft, '', 'portrait-large', !owned)}</div>
+      <p class="outfit-selected" aria-live="polite">
+        <strong>${owned ? look.name : 'まだ見つけていないおみやげ'}</strong>
+        <small>${owned ? look.place : `${requirement}ともらえるよ`}</small>
+        ${progress ? `<small class="outfit-progress">${progress}</small>` : ''}
+      </p>
+      <div class="outfit-options" role="group" aria-label="たびのおみやげ">
+        ${Object.entries(looks).map(([key, item], index) => {
+          const visible = owns(profile.avatar, key);
+          return `<button data-try-outfit="${key}" aria-pressed="${outfit === key}" ${visible ? '' : `aria-label="おみやげ ${index}　手に入れ方を見る"`}>
+            ${portrait({ outfit: key, scarf: 'none' }, '', 'portrait-option', !visible)}<span>${visible ? item.name : 'ヒント'}</span>
+          </button>`;
+        }).join('')}
       </div>
       <div class="outfit-scarves" role="group" aria-label="マフラー">
         <strong>マフラー</strong>${Object.entries(scarves).map(([key, name]) => `<button class="tool" data-try-scarf="${key}" aria-pressed="${scarf === key}">${name}</button>`).join('')}
@@ -60,5 +95,5 @@
     </div>`;
   }
 
-  window.PD_AVATAR = { looks, clean, correct, passed, portrait, picker, owns, knownLook, knownScarf };
+  window.PD_AVATAR = { looks, clean, correct, passed, collection, sync, trophyLinks, portrait, picker, owns, knownLook, knownScarf };
 })();

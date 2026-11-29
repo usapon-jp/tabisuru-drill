@@ -47,17 +47,23 @@
     const days = Object.entries(profile.journey);
     const total = (id) => days.reduce((sum, [, day]) => sum + day[id], 0);
     return [
-      ['🥾', 'たびの一歩', 'ドリルを1回さいごまで', total('rounds'), 1],
-      ['🔍', '理科のたんけん家', '理科を3回さいごまで', total('science'), 3],
-      ['📜', '歴史の案内人', '歴史の単元を2つクリア', Object.values(profile.unit).filter((unit) => unit?.pass).length, 2],
-      ['⭐', '星あつめ名人', '星を30こ集める', count(profile.stars), 30],
-      ['🎖️', 'ぜんぶせいかい', '全問せいかいを1回', total('perfect'), 1],
-      ['🍀', 'たびの手帳', 'おとずれた日が7日', days.filter(([, day]) => day.visits).length, 7],
-      ['🚩', 'クエストたんけん隊', '3つのクエストを達成した日が3日', days.filter(([key, day]) => quests(key, day).every(done)).length, 3]
+      ['🥾', 'たびの一歩', 'ドリルを1回さいごまで', total('rounds'), 1, 'first-round'],
+      ['🔍', '理科のたんけん家', '理科を3回さいごまで', total('science'), 3, 'science'],
+      ['📜', '歴史の案内人', '歴史の単元を2つクリア', Object.values(profile.unit).filter((unit) => unit?.pass).length, 2, 'history'],
+      ['⭐', '星あつめ名人', '星を30こ集める', count(profile.stars), 30, 'stars'],
+      ['🎖️', 'ぜんぶせいかい', '全問せいかいを1回', total('perfect'), 1, 'perfect'],
+      ['🍀', 'たびの手帳', 'おとずれた日が7日', days.filter(([, day]) => day.visits).length, 7, 'visits'],
+      ['🚩', 'クエストたんけん隊', '3つのクエストを達成した日が3日', days.filter(([key, day]) => quests(key, day).every(done)).length, 3, 'quests']
     ];
   }
 
   const earned = (profile) => tally(profile).filter((item) => item[3] >= item[4]).map((item) => item[1]);
+  function trophy(profile, id) {
+    const [, , , progress, goal] = tally(profile).find((item) => item[5] === id);
+    return { progress, goal, earned: progress >= goal };
+  }
+  const earnedStudySeal = (profile) => Object.values(profile.journey).some(hasSeal);
+  const studyMinutes = (profile, key) => Math.min(5, Math.floor((profile.journey[key]?.studyMs || 0) / 60000));
   function study(profile, start, now) {
     const end = Math.min(now, start + 60000);
     if (end <= start) return false;
@@ -87,7 +93,7 @@
     if (run.ok === run.items.length) day.perfect++;
   }
 
-  function home(profile, key) {
+  function home(profile, key, collection) {
     const rows = quests(key, profile.journey[key]);
     const count = rows.filter(done).length;
     return `<section class="journey-card daily-card" aria-labelledby="daily-title">
@@ -98,6 +104,7 @@
         <button class="tool" data-journey="calendar">🍃 たびの手帳</button>
         <button class="tool" data-journey="trophies">🏆 トロフィー</button>
       </div>
+      <button class="link souvenir-link" data-collection-open>🎁 たびのおみやげ <strong>${collection.owned}/${collection.total}</strong></button>
     </section>`;
   }
 
@@ -128,16 +135,21 @@
     </div>`;
   }
 
-  function trophies(profile) {
+  function trophies(profile, souvenirLinks) {
     const list = tally(profile);
     return `<section class="journey-card trophy-card">
       <div class="journey-head"><h2>トロフィー</h2><span>${list.filter((item) => item[3] >= item[4]).length}/${list.length}</span></div>
-      <ul class="trophy-list">${list.map(([icon, name, condition, progress, goal]) => `<li class="${progress >= goal ? 'earned' : ''}">
-        <span class="trophy-icon" aria-hidden="true">${progress >= goal ? icon : '◇'}</span>
-        <div><strong>${name}</strong><small>${condition}</small></div><span>${progress >= goal ? '達成' : `${progress}/${goal}`}</span>
-      </li>`).join('')}</ul>
+      <ul class="trophy-list">${list.map(([icon, name, condition, progress, goal, id]) => {
+        const link = souvenirLinks[id];
+        return `<li class="${progress >= goal ? 'earned' : ''}">
+          <span class="trophy-icon" aria-hidden="true">${progress >= goal ? icon : '◇'}</span>
+          <div><strong>${name}</strong><small>${condition}</small>
+          ${link ? `<button class="link trophy-souvenir" data-outfit-open="${link.key}">🎁 ${link.name}</button>` : ''}</div>
+          <span>${progress >= goal ? '達成' : `${progress}/${goal}`}</span>
+        </li>`;
+      }).join('')}</ul>
     </section>`;
   }
 
-  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, earned, home, calendar, trophies };
+  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, earned, earnedStudySeal, studyMinutes, trophy, home, calendar, trophies };
 })();

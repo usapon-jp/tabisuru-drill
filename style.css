@@ -355,3 +355,46 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .outfit-actions .go{min-height:44px}
 .outfit-actions .go:disabled{opacity:.45}
 .result-rewards .link{min-height:44px;padding:2px 4px;color:#735029;font-size:14px}
+
+/* たびのおみやげの収集と入手ヒント */
+.souvenir-link{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  width:100%;
+  min-height:44px;
+  margin-top:5px;
+  padding:4px 8px;
+  font-size:13px;
+}
+.souvenir-link strong,.outfit-collection strong{color:#704b2c}
+.outfit-collection{
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  background:#f6ead4;
+  border-radius:999px;
+  margin:6px 0;
+  padding:4px 11px;
+  color:var(--ink2);
+  font-size:12px;
+}
+.portrait-locked img{filter:brightness(0);opacity:.47}
+.portrait-question{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  color:#fffaf0;
+  font-size:40cqi;
+  font-weight:900;
+  line-height:1;
+  text-shadow:0 1px 3px #4b3828;
+}
+.outfit-progress{font-weight:900}
+.outfit-options button{min-height:64px}
+.outfit-options button:has(.portrait-locked){border-style:dashed}
+.outfit-picker .portrait-large{width:min(126px,100%)}
+.trophy-souvenir{min-height:44px;padding:2px 0;color:#715237;font-size:12px}
+.outfit-star,.outfit-traveler{--scarf-top:49%;--scarf-left:29%;--scarf-width:41%}

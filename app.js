@@ -107,12 +107,21 @@
   // ---- 画面の遷移 ----
   let run = null, view = 'home', viewArg = null;
   const today = () => J.dayKey(new Date());
-  const syncVisit = () => { const key = today(); if (J.visit(st, key)) save(); return key; };
+  function syncVisit() {
+    const key = today();
+    const visited = J.visit(st, key);
+    const souvenirs = Avatar.sync(st);
+    if (visited || souvenirs.length) save();
+    return key;
+  }
   let coverDay = '';
   let journeyPage = 'calendar', journeyMonth = '', journeyDay = '';
   function flushStudy() {
     if (!run || run.studyStarted === null) return;
-    if (J.study(st, run.studyStarted, Date.now())) save();
+    if (J.study(st, run.studyStarted, Date.now())) {
+      run.outfitsEarned.push(...Avatar.sync(st));
+      save();
+    }
     run.studyStarted = null;
   }
   function trackStudy() {
@@ -142,7 +151,7 @@
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
         <button class="pill f" data-review ${revN ? '' : 'disabled style="opacity:.6"'}><span class="ic">${img('ic_fuku')}</span><span class="tx">復習${revN ? '' : ''}</span></button>
       </div>
-      ${J.home(st, coverDay)}
+      ${J.home(st, coverDay, Avatar.collection(st.avatar))}
       <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<button class="link" data-tour-open>はじめてガイド</button><a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
   }
 
@@ -167,7 +176,7 @@
         <button data-journey="calendar" class="${journeyPage === 'calendar' ? 'on' : ''}" aria-pressed="${journeyPage === 'calendar'}">カレンダー</button>
         <button data-journey="trophies" class="${journeyPage === 'trophies' ? 'on' : ''}" aria-pressed="${journeyPage === 'trophies'}">トロフィー</button>
       </div>
-      ${journeyPage === 'calendar' ? J.calendar(st, today(), journeyMonth, journeyDay) : J.trophies(st)}`;
+      ${journeyPage === 'calendar' ? J.calendar(st, today(), journeyMonth, journeyDay) : J.trophies(st, Avatar.trophyLinks(st.avatar))}`;
   }
 
   // ---- 社会の「つづき」・おまかせ ----
@@ -348,6 +357,7 @@
     else msg = r.wrong.length ? 'まだ復習が必要な問題が残っています。' : '復習した問題はぜんぶ正解！';
     const key = today();
     J.record(st, key, r);
+    r.outfitsEarned.push(...Avatar.sync(st));
     save();
     const newTrophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const questReward = J.hasSeal(st.journey[key]) && (r.questBefore.key !== key || !r.questBefore.earned);
@@ -437,7 +447,7 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
-    if ('outfitOpen' in d) return openOutfits(d.outfitOpen);
+    if ('outfitOpen' in d || 'collectionOpen' in d) return openOutfits(d.outfitOpen);
     if (outfitDraft && (Avatar.knownLook(d.tryOutfit) || Avatar.knownScarf(d.tryScarf))) {
       if (d.tryOutfit) outfitDraft.outfit = d.tryOutfit;
       else outfitDraft.scarf = d.tryScarf;
