@@ -4,7 +4,7 @@
   const looks = {
     plain: { name: 'いつもの埴輪', image: 'avatar_plain', place: 'はじまりの姿' },
     sprout: { name: 'ふたばのぼうし', image: 'avatar_sprout', place: '植物の国', how: '植物の問題に1問正解する' },
-    heian: { name: '十二単', image: 'avatar_heian', place: '平安の都', how: '「国風文化」をクリアする', junior: '「律令国家と貴族」をクリアする' },
+    heian: { name: '十二単', image: 'avatar_heian', place: '平安の都', how: '「かな文字と宮廷の文学」の駅か「国風文化」をクリアする', junior: '「律令国家と貴族」をクリアする' },
     star: { name: '星あかりのぼうし', image: 'avatar_star', place: '5分クエスト', how: '好きな教科を5分といて、クエストシールを1枚集める' },
     traveler: { name: '旅びとの笠', image: 'avatar_traveler', place: 'たびの手帳', how: 'トロフィー「たびの手帳」をもらう', trophy: 'visits' }
   };

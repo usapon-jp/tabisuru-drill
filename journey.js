@@ -46,10 +46,12 @@
   function tally(profile) {
     const days = Object.entries(profile.journey);
     const total = (id) => days.reduce((sum, [, day]) => sum + day[id], 0);
+    const legacyHistory = Object.values(profile.unit).filter((unit) => unit?.pass).length;
+    const courseHistory = profile.grade === 'e' ? window.PD_CURRICULUM?.historyUnitsPassed(profile.course) || 0 : 0;
     return [
       ['🥾', 'たびの一歩', 'ドリルを1回さいごまで', total('rounds'), 1, 'first-round'],
       ['🔍', '理科のたんけん家', '理科を3回さいごまで', total('science'), 3, 'science'],
-      ['📜', '歴史の案内人', '歴史の単元を2つクリア', Object.values(profile.unit).filter((unit) => unit?.pass).length, 2, 'history'],
+      ['📜', '歴史の案内人', '歴史の単元を2つクリア', Math.max(legacyHistory, courseHistory), 2, 'history'],
       ['⭐', '星あつめ名人', '星を30こ集める', count(profile.stars), 30, 'stars'],
       ['🎖️', 'ぜんぶせいかい', '全問せいかいを1回', total('perfect'), 1, 'perfect'],
       ['🍀', 'たびの手帳', 'おとずれた日が7日', days.filter(([, day]) => day.visits).length, 7, 'visits'],

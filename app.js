@@ -4,7 +4,8 @@
   const Q = window.PD_QUESTIONS, LV = window.PD_LEVELS, SUB = window.PD_SUBJECTS, A = window.PD_ART;
   const J = window.PD_JOURNEY;
   const Avatar = window.PD_AVATAR;
-  const byId = Object.fromEntries(Q.map((q) => [q.id, q]));
+  const C = window.PD_CURRICULUM, D = window.PD_DIAGRAMS;
+  const byId = C.bank;
   const $ = (s) => document.querySelector(s);
   const main = $('#main'), dialog = $('#dialog');
   const img = (n, cls = '', alt = '') => `<img src="img/${n}.png" class="${cls}" alt="${alt}" decoding="async">`;
@@ -22,15 +23,28 @@
   };
   const PCOLORS = Object.keys(PROFILE_PALETTE);
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, avatar: Avatar.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, v: 2 } });
-  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.avatar = Avatar.clean(p.avatar, o.unit); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
-  let root = { v: 2, active: null, profiles: {} }, st = null, isNew = false;
-  try { const r = JSON.parse(localStorage.getItem(KEY2)); if (r && r.profiles && Object.keys(r.profiles).length) { root = r; for (const k of Object.keys(root.profiles)) root.profiles[k] = clean(root.profiles[k]); } } catch (e) {}
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, v: 2 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  const STORAGE_LOCK = KEY2 + ':save';
+  const loadedProfiles = new Map();
+  const readRoot = () => {
+    const value = JSON.parse(localStorage.getItem(KEY2));
+    return value?.profiles ? value : { v: 2, active: null, profiles: {} };
+  };
+  let root = { v: 2, active: null, profiles: {} }, st = null, isNew = false, migratingLegacy = false;
+  try {
+    root = readRoot();
+    for (const [id, profile] of Object.entries(root.profiles)) {
+      loadedProfiles.set(id, JSON.stringify(profile));
+      root.profiles[id] = clean(profile);
+    }
+  } catch (e) {}
   if (!Object.keys(root.profiles).length) {
     // 旧版（v1）のデータがあれば、1人めのプロフィールとして引きつぐ
     try {
       const r = JSON.parse(localStorage.getItem('tabisuru-drill-v1'));
       if (r) {
+        migratingLegacy = true;
         const g = r.grade === 'j' ? 'j' : 'e', p = clean({ ...r, name: 'わたし', grade: g, settings: { ...(r.settings || {}), sound: !(r.settings && r.settings.v) ? true : (r.settings || {}).sound } });
         root.profiles[p.id] = p; root.active = p.id;
         const o = g === 'j' ? 'e' : 'j', b = (r.bank || {})[o];
@@ -40,7 +54,52 @@
   }
   if (Object.keys(root.profiles).length) st = root.profiles[root.active] || root.profiles[Object.keys(root.profiles)[0]];
   else { st = pdef('', 'e'); isNew = true; }
-  const save = () => { if (isNew) return; root.profiles[st.id] = st; root.active = st.id; try { localStorage.setItem(KEY2, JSON.stringify(root)); } catch (e) {} };
+  let reloadForConflict = false;
+  function stopConflictingSave() {
+    if (reloadForConflict) return;
+    reloadForConflict = true;
+    window.alert('ほかの画面できろくが変わりました。新しいきろくを開きます。いまの操作は、開き直してからもう一度やってね。');
+    location.reload();
+  }
+  function writeProfile(profile, removedId) {
+    if (reloadForConflict) return;
+    const latest = readRoot();
+    if (migratingLegacy && Object.keys(latest.profiles).length) return stopConflictingSave();
+    const changedElsewhere = (id) => JSON.stringify(latest.profiles[id]) !== loadedProfiles.get(id);
+    if (changedElsewhere(profile.id) || (removedId && changedElsewhere(removedId))) return stopConflictingSave();
+    if (removedId) delete latest.profiles[removedId];
+    if (!Object.hasOwn(latest.profiles, profile.id) && Object.keys(latest.profiles).length >= MAXP) return stopConflictingSave();
+    // v1からの初回保存では、学年別に分かれていた2人目も引き継ぐ。
+    if (!Object.keys(latest.profiles).length) Object.assign(latest.profiles, root.profiles);
+    latest.profiles[profile.id] = profile;
+    latest.active = profile.id;
+    localStorage.setItem(KEY2, JSON.stringify(latest));
+    migratingLegacy = false;
+    if (removedId) loadedProfiles.delete(removedId);
+    loadedProfiles.set(profile.id, JSON.stringify(profile));
+    for (const [id, saved] of Object.entries(latest.profiles)) {
+      if (loadedProfiles.has(id) || id === st.id) continue;
+      loadedProfiles.set(id, JSON.stringify(saved));
+      root.profiles[id] = clean(saved);
+    }
+  }
+  function save(removedId) {
+    if (isNew || reloadForConflict) return;
+    root.profiles[st.id] = st;
+    root.active = st.id;
+    const profile = JSON.parse(JSON.stringify(st));
+    const saveNow = () => {
+      try { writeProfile(profile, removedId); }
+      catch {
+        if (!reloadForConflict) {
+          reloadForConflict = true;
+          window.alert('きろくを保存できませんでした。保存場所を確認するまで、この画面では新しいきろくを残せません。');
+        }
+      }
+    };
+    // 同じアドレスの画面どうしで、読み直しと書き込みを一つずつ行う。
+    return navigator.locks ? navigator.locks.request(STORAGE_LOCK, saveNow).catch(saveNow) : saveNow();
+  }
   const G = () => (st.grade === 'j' ? window.PD_GROUPS_J : window.PD_GROUPS);
   const inGrade = (q) => (q.g || 'e') === st.grade;
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -134,10 +193,10 @@
     run.studyStarted = null;
   }
   function trackStudy() {
-    if (run && ['quiz', 'feedback'].includes(view) && !document.hidden) run.studyStarted = Date.now();
+    if (run && ['quiz', 'feedback', 'course-quiz'].includes(view) && !document.hidden) run.studyStarted = Date.now();
   }
   // 問題・解説・結果は同じ履歴にまとめ、戻る操作で結果を再計算しない。
-  const playViews = new Set(['quiz', 'feedback', 'result']);
+  const playViews = new Set(['quiz', 'feedback', 'result', 'course-quiz', 'course-result']);
   const navigationId = Math.random().toString(36).slice(2);
   let trail = [], requestedRoute = null;
   const currentRoute = () => trail[trail.length - 1];
@@ -152,8 +211,8 @@
     flushStudy();
     if (!playViews.has(name)) run = null;
     if (name === 'journey' && view !== 'journey') journeyDay = '';
-    stopSpeak(); stopListen(); view = name; viewArg = arg; window.scrollTo(0, 0);
-    ({ home, soc, units, quiz, feedback, result, records, setup, journey })[name](arg);
+    D.cancelDrag(); stopSpeak(); stopListen(); view = name; viewArg = arg; main.classList.toggle('course-playing', name === 'course-quiz'); window.scrollTo(0, 0);
+    ({ home, soc, units, quiz, feedback, result, records, setup, journey, course, 'soc-old': socLegacy, 'course-reviews': courseReviews, 'course-quiz': courseQuiz, 'course-result': courseResult })[name](arg);
     trackStudy();
     if (name === 'home' && st.tourPending) openTutorial();
   }
@@ -234,8 +293,10 @@
   function home() {
     run = null;
     coverDay = syncVisit();
-    const resumeLabel = contLabel();
-    const revN = st.review.filter((id) => byId[id]).length;
+    const resumeLabel = st.grade === 'j' ? contLabel() : '';
+    const revN = st.grade === 'j' ? st.review.filter((id) => byId[id] && inGrade(byId[id])).length
+      : Object.keys(C.subjects).reduce((sum, route) => sum + C.reviewItems(st.course, route, today(), st.review).length, 0);
+    const reviewInProgress = st.grade === 'e' && Object.keys(st.course.active).some((key) => key.startsWith('review-'));
     main.innerHTML = `
       <div class="hero">
         <div class="hero-art">
@@ -248,15 +309,17 @@
         <button class="gear" data-nav="settings" aria-label="設定">⚙</button>
       </div>
       <div class="stack">
-        <button class="pill sci" data-start="sci"><span class="ic">${img('ic_sci')}</span><span class="tx">理科<small>いまの段階：${stageLabel('sci')}</small></span><span class="chev">›</span></button>
+        <button class="pill sci" ${st.grade === 'j' ? 'data-start="sci"' : 'data-course="sci"'}><span class="ic">${img('ic_sci')}</span><span class="tx">理科${st.grade === 'j' ? `<small>いまの段階：${stageLabel('sci')}</small>` : ''}</span><span class="chev">›</span></button>
         <div class="home-subject">
           <button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev" aria-hidden="true">›</span></button>
           ${resumeLabel ? `<button class="resume-soc" data-cont><span aria-hidden="true">▶</span><strong>つづきから</strong><small>${esc(resumeLabel)}</small></button>` : ''}
         </div>
+        ${st.grade === 'e' ? `<button class="pill math" data-course="math"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">算数</span><span class="chev">›</span></button>
+        <button class="pill lang" data-course="lang"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語</span><span class="chev">›</span></button>` : ''}
       </div>
       <div class="mini">
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
-        <button class="pill f" data-review ${revN ? '' : 'disabled style="opacity:.6"'}><span class="ic">${img('ic_fuku')}</span><span class="tx">復習${revN ? '' : ''}</span></button>
+        <button class="pill f" data-review ${revN || reviewInProgress ? '' : 'disabled style="opacity:.6"'}><span class="ic">${img('ic_fuku')}</span><span class="tx">復習${revN ? '' : ''}</span></button>
       </div>
       ${J.home(st, coverDay, Avatar.collection(st.avatar))}
       <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<button class="link" data-tour-open>はじめてガイド</button><a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
@@ -319,6 +382,14 @@
   };
   let socTab = null;
   function soc() {
+    if (st.grade === 'j') return socLegacy();
+    main.innerHTML = `${header('soc', '📖 社会', 'home', '', img('hd2', 'deco'), true)}
+      <div class="list course-social">
+        <button class="row hi" data-course="his"><span class="ic" aria-hidden="true">📖</span><span class="nm">歴史<small>年表から時代をたどる</small></span><span class="chev">›</span></button>
+        <button class="row hi" data-course="geo"><span class="ic" aria-hidden="true">🗺</span><span class="nm">地理・公民<small>地図とくらし・政治</small></span><span class="chev">›</span></button>
+      </div>`;
+  }
+  function socLegacy() {
     run = null;
     if (!socTab) socTab = st.last && (st.last.t === 'geo' || st.last.t === 'gmix') ? 'geo' : 'his';
     const tabs = `<div class="tabs" role="tablist"><button data-tab="his" class="${socTab === 'his' ? 'on' : ''}">歴史</button><button data-tab="geo" class="${socTab === 'geo' ? 'on' : ''}">地理・公民</button></div>`;
@@ -384,7 +455,7 @@
   };
   const startSeq = () => { const n = nextUnit(); if (n) startUnit(n.u.id); };
   const startCont = () => { const t = st.last && st.last.t; if (t === 'hmix') return startHmix(); if (t === 'geo') return startStage('soc'); if (t === 'gmix') return startGmix(); return startSeq(); };
-  const startReview = () => start(null, 'review', shuffle(st.review.filter((id) => byId[id]).map((id) => byId[id])).sort((x, y) => (y.weak || 0) - (x.weak || 0)).slice(0, SET_SIZE));
+  const startReview = () => start(null, 'review', shuffle(st.review.filter((id) => byId[id] && inGrade(byId[id])).map((id) => byId[id])).sort((x, y) => (y.weak || 0) - (x.weak || 0)).slice(0, SET_SIZE));
   const startWeak = () => start('soc', 'weak', shuffle(Q.filter((q) => inGrade(q) && q.era && q.weak)).slice(0, SET_SIZE));
   const startUnit = (id) => { const f = findUnit(id); if (!f) return; st.lastUnit = id; st.last = { t: 'seq' }; save(); start('soc', 'unit', unitSet(f.u), id); };
 
@@ -409,10 +480,17 @@
   function readQuestion() {
     if (!run || run.locked) return;
     const q = run.items[run.i];
-    speak(q.q + '。' + run.order.map((o, k) => `${k + 1}番、${q.c[o]}。`).join(''));
+    const options = q.diagram
+      ? D.diagrams[q.diagram].label + '。札は、' + D.diagrams[q.diagram].tiles.map(([, label]) => label).join('、') + '。'
+      : run.order.map((o, k) => `${k + 1}番、${q.c[o]}。`).join('');
+    speak(q.q + '。' + options);
   }
 
   function pick(k) {
+    if (view === 'course-quiz' && run && !run.locked && Number.isInteger(run.order[k])) {
+      $('[data-pick="' + k + '"]').classList.add('is-chosen');
+      return courseAnswer(run.order[k] === run.items[run.i].a);
+    }
     if (!run || run.locked || view !== 'quiz') return;
     run.locked = true; stopListen(); stopSpeak();
     const q = run.items[run.i], chosen = run.order[k], ok = chosen === q.a;
@@ -481,7 +559,7 @@
     const newTrophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const questReward = J.hasSeal(st.journey[key]) && (r.questBefore.key !== key || !r.questBefore.earned);
     const rewards = `${questReward ? '<li>★ クエストシールをゲット！</li>' : ''}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
-    const revN = st.review.filter((id) => byId[id]).length;
+    const revN = st.review.filter((id) => byId[id] && inGrade(byId[id])).length;
     const toList = r.mode === 'unit' ? `<button class="go y" data-group="${findUnit(r.unitId).g.key}">単元いちらん</button>` : r.mode === 'weak' || r.mode === 'hmix' || r.mode === 'gmix' || (r.mode === 'stage' && r.s === 'soc') ? '<button class="go y" data-go="soc">社会へ</button>' : '';
     main.innerHTML = `<div class="res">
       <div class="big-img">${perfect ? img('h_burst') : img(r.ok >= n / 2 ? 'h_happy' : 'h_wave', '', '')}</div>
@@ -493,11 +571,352 @@
     beep(r.ok >= Math.ceil(n * 0.75) ? 'clear' : 'ng');
   }
 
+  // ---- 小学生の単元と駅 ----
+  const courseOf = (route) => C.subjects[route];
+  const routeBack = (route) => route === 'his' || route === 'geo' ? 'soc' : 'home';
+  const timelineHtml = () => `<ol class="history-timeline">${C.timeline.map(([era, line]) => `<li><b>${era}</b><span>${line}</span></li>`).join('')}</ol>`;
+  const stationButton = (station, next) => {
+    const state = st.course.active[station.id] && !st.course.active[station.id].finalized ? 'とちゅう'
+      : st.course.completed[station.id] ? '到着' : station === next ? 'つぎの駅' : '';
+    return `<li><button class="station-stop" data-station="${station.id}" ${station === next ? 'aria-current="step"' : ''}><span class="station-dot" aria-hidden="true">${state === '到着' ? '✓' : '●'}</span><span>${esc(station.title)}</span>${state ? `<small>${state}</small>` : ''}</button></li>`;
+  };
+  function courseReviews() {
+    main.innerHTML = `${header('soc', '復習', 'home', '', '', true)}
+      <div class="list course-social">${Object.entries(C.subjects).map(([route, subject]) => {
+        const n = C.reviewItems(st.course, route, today(), st.review).length;
+        const pending = st.course.active['review-' + route];
+        return `<button class="row hi" data-course="${route}" ${n || pending ? '' : 'disabled'}><span class="ic" aria-hidden="true">${subject.icon}</span><span class="nm">${subject.name}<small>${pending ? 'とちゅうの復習' : `${n}問`}</small></span><span class="chev">›</span></button>`;
+      }).join('')}</div>`;
+  }
+  function course(route) {
+    const subject = courseOf(route);
+    const next = C.nextStation(st.course, route);
+    const reviewIds = C.reviewItems(st.course, route, today(), st.review);
+    const due = reviewIds.length;
+    const activeReview = st.course.active['review-' + route];
+    const groups = C.units[route].map((unit) => {
+      const count = unit.stations.filter((station) => st.course.completed[station.id]).length;
+      const label = unit.unitNames.length > 1 ? unit.unitNames.join('・') : '';
+      return `<details class="course-unit" ${unit === (next?.unit || C.units[route][0]) ? 'open' : ''}>
+        <summary><span>${esc(unit.title)}${label ? `<small>${esc(label)}</small>` : ''}</span><b>${count}/${unit.stations.length}駅</b></summary>
+        <ol>${unit.stations.map((station) => stationButton(station, next)).join('')}</ol></details>`;
+    }).join('');
+    main.innerHTML = `${header(subject.s, `${subject.icon} ${subject.name}`, routeBack(route), '', '', true)}
+      <div class="course-page">
+        ${route === 'his' && !st.course.timeline ? `<section class="course-intro"><h2>歴史の流れを見よう</h2>${timelineHtml()}</section>` : ''}
+        <button class="course-resume go" data-course-resume="${route}"><span>${next ? 'つづきから' : 'はじめから'}</span><small>${esc(next?.title || C.routes[route][0].title)}</small></button>
+        <div class="course-links"><a href="#course-units">単元をえらぶ</a>
+          <button class="link" data-course-review="${route}" ${due || activeReview ? '' : 'disabled'}>${activeReview ? '復習のつづき' : `復習${due ? ` ${due}問` : ''}`}</button></div>
+        ${due > 1 && !activeReview ? `<details class="course-intro course-review-list"><summary>復習する問題をえらぶ</summary><ul>${reviewIds.map((id) => `<li><button data-course-review="${route}" data-review-item="${id}">${esc(C.bank[id].q)}</button></li>`).join('')}</ul></details>` : ''}
+        ${route === 'his' && st.course.timeline ? `<details class="course-intro"><summary>歴史の年表</summary>${timelineHtml()}</details>` : ''}
+        <section id="course-units" aria-label="単元と駅">${groups}</section>
+        <details class="course-intro course-review-list"><summary>教材の単元名で探す</summary><ul>${C.sourceUnits[route].map((unit) => {
+          const station = unit.stations.find((entry) => !st.course.completed[entry.id]) || unit.stations[0];
+          return `<li><button data-source-station="${station.id}">${esc(unit.name)}<small> › ${esc(station.title)}</small></button></li>`;
+        }).join('')}</ul></details>
+        ${route === 'his' ? '<button class="tool course-legacy" data-go="soc-old">これまでの歴史ドリル</button>' : route === 'sci' || route === 'geo'
+          ? `<button class="tool course-legacy" data-start="${subject.s}">これまでのステップ学習</button>${route === 'geo' ? '<button class="tool course-legacy" data-gmix>おまかせ</button>' : ''}` : ''}
+      </div>`;
+    // URLのフラグメントをアプリ内の履歴に追加しない。
+    $('[href="#course-units"]').onclick = (event) => { event.preventDefault(); $('#course-units summary').focus(); $('#course-units').scrollIntoView({ block: 'start' }); };
+  }
+
+  async function startCourse(route, station, review = false, reviewItem) {
+    if (st.grade !== 'e') return;
+    const progress = st.course;
+    const key = review ? 'review-' + route : station.id;
+    const day = today();
+    const available = review && !progress.active[key] ? C.reviewItems(progress, route, day, st.review) : null;
+    const items = available?.includes(reviewItem) ? [reviewItem] : available?.slice(0, 3);
+    if (items && !items.length) return;
+    flushStudy();
+    const session = review
+      ? (progress.active[key] ||= { items, answers: [], finalized: false })
+      : C.prepare(progress, station, day);
+    for (let i = session.answers.length; i < session.items.length; i++) {
+      const id = session.items[i];
+      if (!station?.items.includes(id)) session.items[i] = C.reviewQuestion(progress, C.bank[id].concept || id, day);
+    }
+    if (station) progress.last[route] = station.id;
+    if (route === 'his') progress.timeline = true;
+    const subject = courseOf(route);
+    run = {
+      course: { route, station, session, key, review }, s: subject.s,
+      items: session.items.map((id) => C.bank[id]), i: session.answers.length,
+      ok: session.answers.filter((a) => a.ok).length,
+      studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st),
+      questBefore: { key: day, earned: J.hasSeal(st.journey[day]) }
+    };
+    const started = run;
+    await save();
+    if (run === started && !reloadForConflict) go(run.i === run.items.length ? 'course-result' : 'course-quiz');
+  }
+
+  const courseHint = (q) => C.questionHint(q) || {
+    soc: q.era || (q.unit >= 8 && q.unit <= 20) ? '答えの候補を、できごとの時代や当時のくらしに結びつけてみよう。'
+      : '問題に出てくる場所や、何のためのしくみかに注目しよう。',
+    sci: '何が変わって、何が変わらないか、問題の場面を思いうかべよう。',
+    math: 'わかっている数と、答えの単位をいっしょに見直そう。',
+    lang: '答えの前後にある言葉を、もう一度つないで読もう。'
+  }[q.s];
+  const courseChoices = (q) => run.order.map((o, k) => `<button class="ch c${k}" data-pick="${k}"><b>${k + 1}</b><span>${esc(q.c[o])}</span></button>`).join('');
+  function courseQuiz() {
+    const q = run.items[run.i];
+    const { route, station, review } = run.course;
+    const subject = courseOf(route);
+    run.locked = false;
+    run.retry = false;
+    run.revealPending = false;
+    run.order = q.diagram ? [] : shuffle([0, 1, 2]);
+    run.position = q.diagram ? { order: shuffle(D.diagrams[q.diagram].tiles.map(([id]) => id)), placed: {}, fixed: [], wrong: [], selected: '' } : null;
+    const count = run.items.length;
+    const intro = !review && run.i === 0 ? station.intro : '';
+    const illustration = q.img ? `<img class="course-q-image" src="${esc(q.img)}" alt="${esc(q.imgAlt || '')}">` : (D.hints[q.figure] || '');
+    const tip = q.concept || (!review && !station.items.includes(q.id)) ? '<span class="recall-chip">思い出そう</span>' : '';
+    main.innerHTML = `${header(subject.s, `${subject.icon} ${subject.name}`, 'home', '', '', true)}
+      <div class="course-quiz">
+        <div class="course-progress">
+          <div><strong>${esc(review ? '復習' : station.title)}</strong><span>${run.i + 1} / ${count}</span></div>
+          <div class="footpath" aria-hidden="true" style="--spots:${count + 1}">
+            ${Array.from({ length: count + 1 }, (_, k) => `<i class="${k <= run.i ? 'on' : ''}" style="--spot:${k + 1}"></i>`).join('')}
+            <div class="walker" style="--spot:${run.i + 1}">${img('avatar_plain')}</div>
+          </div>
+        </div>
+        ${intro ? `<details class="course-intro-tip" ${route === 'his' ? 'open' : ''}><summary>駅の案内</summary><p>${esc(intro)}</p></details>` : ''}
+        <div class="course-question">${tip}${illustration}<h2 id="qtext" tabindex="-1">${esc(q.q)}</h2></div>
+        ${q.diagram ? D.markup(q.diagram, run.position, esc) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
+        <div id="fb" class="course-feedback" aria-live="polite"></div>
+        <div class="course-tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${!q.diagram && SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}<button class="link" data-course-exit>ここで中断</button></div>
+      </div>
+      <div class="course-actions"><button class="tool course-retry" data-course-retry hidden>もう一度</button>
+        <button class="go" data-course-submit ${q.diagram ? 'disabled' : 'hidden'}>答え合わせ</button>
+        <button class="go" data-course-next ${q.diagram ? 'hidden' : 'disabled'}>次へ</button></div>`;
+    if (q.diagram) updatePlacement();
+    $('#qtext').focus({ preventScroll: true });
+    if (st.settings.speak) readQuestion();
+  }
+
+  function updatePlacement(message) {
+    const q = run.items[run.i], p = run.position, board = $('[data-placement]');
+    for (const button of board.querySelectorAll('[data-slot]')) {
+      const id = button.dataset.slot, tile = p.placed[id];
+      const [, name, art] = tile ? D.contents(q.diagram, tile) : [];
+      button.innerHTML = (art || name || '＋') + (p.fixed.includes(id) ? '<i aria-hidden="true">✓</i>' : p.wrong.includes(id) ? '<i aria-hidden="true">↺</i>' : '');
+      button.classList.toggle('is-filled', !!tile);
+      button.classList.toggle('is-fixed', p.fixed.includes(id));
+      button.classList.toggle('is-wrong', p.wrong.includes(id));
+      button.classList.toggle('is-ready', !!p.selected && !p.fixed.includes(id));
+      button.disabled = run.locked || p.fixed.includes(id);
+      if (tile) button.dataset.move = tile;
+      else delete button.dataset.move;
+      button.setAttribute('aria-label', [button.dataset.label, name || '空欄', p.fixed.includes(id) ? '正解' : p.wrong.includes(id) ? '置き直す' : ''].filter(Boolean).join('。'));
+    }
+    for (const button of board.querySelectorAll('[data-tile]')) {
+      const id = button.dataset.tile;
+      button.disabled = run.locked || p.fixed.some((slot) => p.placed[slot] === id);
+      button.classList.toggle('is-used', Object.values(p.placed).includes(id));
+      button.setAttribute('aria-pressed', p.selected === id);
+    }
+    $('[data-course-submit]').disabled = run.locked || Object.keys(p.placed).length < D.diagrams[q.diagram].slots.length;
+    if (message) $('[data-place-message]').textContent = message;
+  }
+
+  function putTile(tile, slot) {
+    if (view !== 'course-quiz' || run.locked || !run.position) return;
+    const p = run.position;
+    if (p.fixed.includes(slot) || p.fixed.some((id) => p.placed[id] === tile)) return;
+    for (const [id, value] of Object.entries(p.placed)) {
+      if (value === tile) delete p.placed[id];
+    }
+    p.placed[slot] = tile;
+    p.wrong = p.wrong.filter((id) => id !== slot);
+    p.selected = '';
+    updatePlacement(`${D.contents(run.items[run.i].diagram, tile)[1]}を置きました`);
+  }
+
+  function submitPlacement() {
+    if (view !== 'course-quiz' || run.locked || !run.position) return;
+    const p = run.position, q = run.items[run.i];
+    const slots = D.diagrams[q.diagram].slots.map(([id]) => id);
+    if (!slots.every((id) => p.placed[id])) return;
+    p.fixed = slots.filter((id) => p.placed[id] === id);
+    p.wrong = slots.filter((id) => p.placed[id] !== id);
+    p.selected = '';
+    courseAnswer(p.wrong.length === 0);
+    updatePlacement();
+  }
+
+  async function courseAnswer(ok) {
+    const q = run.items[run.i], { session } = run.course;
+    run.locked = true;
+    stopListen();
+    stopSpeak();
+    buzz(ok);
+    beep(ok);
+    let mastered = false;
+    if (session.answers.length === run.i) {
+      const day = today(), id = q.concept || q.id;
+      mastered = C.learn(st.course, q, ok, day, !run.course.station?.items.includes(q.id));
+      session.answers.push({ ok, mastered });
+      J.answer(st, day, ok);
+      if (ok) {
+        run.ok++;
+        st.stars++;
+        if (!st.course.knowledge[id].retry) st.review = st.review.filter((entry) => entry !== id);
+        if (q.era) G().flatMap((g) => g.units).filter((u) => u.ids.includes(q.id)).forEach((u) => {
+          const entry = st.unit[u.id] ||= { right: [], pass: false };
+          if (!entry.right.includes(q.id)) entry.right.push(q.id);
+        });
+      } else {
+        if (!st.review.includes(id)) st.review.push(id);
+      }
+    }
+    if (ok) {
+      const outfit = Avatar.correct(st.avatar, q.concept || q.id);
+      if (outfit) run.outfitsEarned.push(outfit);
+      const walker = $('.walker');
+      if (!walker.classList.contains('arrived')) {
+        walker.classList.toggle('moving', st.settings.motion);
+        walker.style.setProperty('--spot', run.i + 2);
+        walker.classList.add('arrived');
+      }
+    }
+    const answeredRun = run;
+    await save();
+    if (view !== 'course-quiz' || run !== answeredRun || reloadForConflict) return;
+    const result = mastered ? '身についた！' : ok ? 'せいかい！' : run.retry ? 'あと少し。こたえを見てみよう。' : 'ヒント';
+    const hint = !ok && !run.retry ? `<p>${esc(courseHint(q))}</p>` : '';
+    const explain = ok ? `<details><summary>解説</summary><p>${esc(q.e)}</p></details>` : '';
+    $('#fb').innerHTML = `<div class="course-reaction ${ok ? 'correct' : 'incorrect'}"><strong>${result}</strong>${hint}${explain}</div>`;
+    run.revealPending = !ok && !run.retry;
+    $('.course-retry').hidden = !run.revealPending;
+    $('[data-course-submit]').hidden = true;
+    const next = $('[data-course-next]');
+    next.textContent = run.revealPending ? 'こたえを見る' : '次へ';
+    next.hidden = false;
+    next.disabled = false;
+    for (const button of main.querySelectorAll('[data-pick]')) button.disabled = true;
+    if (!ok && run.retry) return showCourseSolution();
+    if (st.settings.speak) speak(result + '。' + (!ok ? courseHint(q) : ''));
+    focusCourseNext();
+  }
+
+  function focusCourseNext() {
+    const next = $('[data-course-next]'), reaction = $('.course-reaction');
+    next.focus({ preventScroll: true });
+    if (reaction.getBoundingClientRect().bottom > next.getBoundingClientRect().top - 8) reaction.scrollIntoView({ block: 'center' });
+  }
+
+  function showCourseSolution() {
+    run.revealPending = false;
+    const q = run.items[run.i];
+    let answer;
+    if (run.position) {
+      const correct = D.diagrams[q.diagram].slots.map(([id]) => id);
+      run.position.placed = Object.fromEntries(correct.map((id) => [id, id]));
+      run.position.fixed = correct;
+      run.position.wrong = [];
+      updatePlacement();
+      answer = '図に正しい配置を出したよ。';
+    } else {
+      const correct = main.querySelectorAll('[data-pick]')[run.order.indexOf(q.a)];
+      correct.classList.add('is-solution');
+      answer = `正解は「${q.c[q.a]}」です。`;
+    }
+    $('#fb').innerHTML = `<div class="course-reaction solution"><strong>こたえ</strong><p>${esc(answer)}</p><div class="course-explanation">${esc(q.e)}</div></div>`;
+    $('.course-retry').hidden = true;
+    $('[data-course-next]').textContent = '次へ';
+    if (st.settings.speak) speak(answer + q.e);
+    focusCourseNext();
+  }
+
+  function retryCourse() {
+    run.retry = true;
+    run.revealPending = false;
+    run.locked = false;
+    $('#fb').textContent = '';
+    $('.course-retry').hidden = true;
+    const next = $('[data-course-next]');
+    next.disabled = true;
+    next.textContent = '次へ';
+    if (run.position) {
+      next.hidden = true;
+      $('[data-course-submit]').hidden = false;
+      run.position.wrong.forEach((slot) => delete run.position.placed[slot]);
+      updatePlacement('正解の札はそのままです。まちがえた枠に置き直そう。');
+      $('[data-tile]:not(:disabled)').focus({ preventScroll: true });
+    } else {
+      for (const button of main.querySelectorAll('[data-pick]')) {
+        button.disabled = false;
+        button.classList.remove('is-chosen');
+      }
+      $('[data-pick]').focus({ preventScroll: true });
+    }
+    if (st.settings.speak) readQuestion();
+  }
+
+  async function courseResult() {
+    const r = run, { route, station, session, review, key } = r.course;
+    const day = today();
+    if (!session.finalized) {
+      session.finalized = true;
+      delete st.course.active[key];
+      if (station) {
+        st.course.completed[station.id] ||= day;
+        if (r.ok >= Math.ceil(r.items.length * .75)) {
+          st.course.passed[station.id] = true;
+          if (station.id === 'heian-kamakura-2') {
+            const outfit = Avatar.passed(st.avatar, 'heian2');
+            if (outfit) r.outfitsEarned.push(outfit);
+          }
+        }
+      }
+      J.record(st, day, r);
+      r.outfitsEarned.push(...Avatar.sync(st));
+      await save();
+      if (view !== 'course-result' || run !== r || reloadForConflict) return;
+      beep('clear');
+    }
+    const next = !review && C.nextStation(st.course, route, station.id);
+    const mastered = session.answers.filter((answer) => answer.mastered).length;
+    const trophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
+    const gotSeal = J.hasSeal(st.journey[day]) && (r.questBefore.key !== day || !r.questBefore.earned);
+    const rewards = `${gotSeal ? '<li>★ クエストシールをゲット！</li>' : ''}${trophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
+    main.innerHTML = `<div class="res course-result">
+      <div class="big-img">${img('h_wave', '', '')}</div><h2>${review ? '復習できたよ' : '駅にとうちゃく！'}</h2>
+      <p>${esc(station?.title || courseOf(route).name)}</p>
+      <div class="paper"><div class="metrics"><div><b>${r.ok} / ${r.items.length}</b><small>初回せいかい</small></div><div><b>★ ${r.ok}</b><small>今回の星</small></div>
+        ${mastered ? `<div><b>${mastered}問</b><small>身についた</small></div>` : ''}</div></div>
+      ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
+      <div class="acts">${next ? `<button class="go" data-course-more="${next.id}">もう一駅</button>` : ''}
+        <button class="go y" data-course-exit>ここまで</button></div></div>`;
+    $('.course-result .go').focus({ preventScroll: true });
+  }
+
+  function leaveCourse(next) {
+    const current = run.course;
+    if (next) return startCourse(current.route, C.stations[next]);
+    go('course', current.route);
+  }
+
+  main.addEventListener('click', D.cancelDragClick, true);
+  main.addEventListener('pointerdown', (event) => {
+    D.startDrag(event, main, view === 'course-quiz' && !!run.position && !run.locked);
+  });
+  document.addEventListener('pointermove', D.moveDrag);
+  document.addEventListener('pointerup', (event) => D.endDrag(event, putTile));
+  document.addEventListener('pointercancel', (event) => D.endDrag(event, putTile));
+
   function records() {
     run = null;
     const rows = G().map((g) => `<div class="unit" style="min-height:48px"><span class="nm">${g.name}<small>${g.units.map((u) => `${u.name} ${starsOf(u)}★`).join('・')}</small></span>${starHtml(groupStars(g))}</div>`).join('');
     main.innerHTML = `${header('soc', '📊 きろく', 'home')}
       <div class="paper" style="margin:16px 18px"><div class="metrics"><div><b>★ ${st.stars}</b><small>集めた星</small></div><div><b>${stageLabel('sci')}</b><small>理科</small></div><div><b>${stageLabel('soc')}</b><small>社会ステップ</small></div></div></div>
+      ${st.grade === 'e' ? `<div class="sec">単元のたび</div><div class="course-records">${Object.entries(C.subjects).map(([key, subject]) => {
+        const count = C.routes[key].filter((station) => st.course.completed[station.id]).length;
+        const mastered = Object.entries(st.course.knowledge).filter(([id, item]) => item.mastered && C.belongs(id, key)).length;
+        return `<button class="unit" data-course="${key}"><span class="nm">${subject.name}<small>${count} / ${C.routes[key].length}駅 到着　・　身についた ${mastered}問</small></span><span>›</span></button>`;
+      }).join('')}</div>` : ''}
       <div class="sec">社会 時代べつ</div><div class="list" style="gap:8px">${rows}</div>
       <div class="acts"><button class="link" data-reset>進度をリセット</button></div>`;
   }
@@ -573,7 +992,7 @@
     event.preventDefault();
     closeDlg(true);
   });
-  const switchTo = (id) => { if (!root.profiles[id]) return; st = root.profiles[id]; root.active = id; save(); bgmStop(); if (st.settings.bgm) bgmStart(); closeDlg(); draft = null; socTab = null; go('home'); };
+  const switchTo = (id, removedId) => { if (!root.profiles[id]) return; st = root.profiles[id]; root.active = id; save(removedId); bgmStop(); if (st.settings.bgm) bgmStart(); closeDlg(); draft = null; socTab = null; go('home'); };
   document.addEventListener('input', (e) => { if (e.target.id === 'pname' && draft) draft.name = e.target.value; });
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
@@ -614,7 +1033,7 @@
       if (dr.mode !== 'edit') st.tourPending = true;
       socTab = null; save(); return go('home');
     }
-    if ('pdel' in d) { if (confirm(`「${st.name}」のプロフィールときろくを消します。よろしいですか？`)) { delete root.profiles[st.id]; draft = null; return switchTo(Object.keys(root.profiles)[0]); } return; }
+    if ('pdel' in d) { if (confirm(`「${st.name}」のプロフィールときろくを消します。よろしいですか？`)) { const removedId = st.id; delete root.profiles[removedId]; draft = null; return switchTo(Object.keys(root.profiles)[0], removedId); } return; }
     if ('pcopy' in d) { const ta = $('#tcode'); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} try { navigator.clipboard && navigator.clipboard.writeText(ta.value); ok = true; } catch (er) {} $('#tmsg').textContent = ok ? 'コピーしました。ほかの端末の「よみこむ」に貼りつけてね。' : '文字を長押しして、コピーしてね。'; return; }
     if ('pimport' in d) {
       const code = (($('#tin') || {}).value || '').trim();
@@ -637,6 +1056,7 @@
     dialog.innerHTML = `<h2>設定</h2>
       ${row('vibe', '振動で知らせる', navigator.vibrate ? '' : '<br><small>この端末では使えません</small>')}
       ${row('sound', '効果音')}
+      ${st.grade === 'e' ? row('motion', '埴輪が一歩進む演出') : ''}
       ${row('bgm', 'BGM（やさしい音楽）')}
       ${row('speak', '問題を読み上げる', tts ? '' : '<br><small>この端末では使えません</small>')}
       <p style="font-size:13px;color:var(--ink2)">声で答えるときは、問題画面の「🎤 声で答える」を押したときだけマイクを使います。</p>
@@ -709,8 +1129,33 @@
     }
     if (d.nav === 'settings') return settings();
     if (d.nav === 'profile') return profileDialog();
+    if (d.course) return go('course', d.course);
+    if (d.courseResume) return startCourse(d.courseResume, C.nextStation(st.course, d.courseResume) || C.routes[d.courseResume][0]);
+    if (d.station || d.sourceStation) {
+      const station = C.stations[d.station || d.sourceStation];
+      return startCourse(station.route, station);
+    }
+    if (d.courseReview) return startCourse(d.courseReview, null, true, d.reviewItem);
+    if ('courseNext' in d && run?.course && run.locked && !t.disabled) {
+      if (run.revealPending) return showCourseSolution();
+      t.disabled = true;
+      run.i++;
+      return go(run.i >= run.items.length ? 'course-result' : 'course-quiz');
+    }
+    if ('courseRetry' in d && run?.course && run.locked) return retryCourse();
+    if ('courseSubmit' in d) return submitPlacement();
+    if (d.courseMore || 'courseExit' in d) return leaveCourse(d.courseMore);
+    if (d.tile && run?.position && !run.locked) {
+      run.position.selected = run.position.selected === d.tile ? '' : d.tile;
+      return updatePlacement(run.position.selected ? t.getAttribute('aria-label') + 'をえらびました' : '選択を取り消しました');
+    }
+    if (d.slot && run?.position && !run.locked) {
+      if (run.position.selected) return putTile(run.position.selected, d.slot);
+      run.position.selected = run.position.placed[d.slot] || '';
+      return updatePlacement(run.position.selected ? '置き直す枠をえらんでね' : '先に札をえらんでね');
+    }
     if (d.start) return startStage(d.start);
-    if (d.tab) { socTab = d.tab; return soc(); }
+    if (d.tab) { socTab = d.tab; return socLegacy(); }
     if (t.hasAttribute('data-seq')) return startSeq();
     if (t.hasAttribute('data-cont')) return startCont();
     if (t.hasAttribute('data-hmix')) return startHmix();
@@ -718,14 +1163,14 @@
     if (d.group) return go('units', d.group);
     if (d.unit) return startUnit(d.unit);
     if (t.hasAttribute('data-weak')) return startWeak();
-    if (t.hasAttribute('data-review')) return t.disabled ? undefined : startReview();
+    if (t.hasAttribute('data-review')) return t.disabled ? undefined : st.grade === 'e' ? go('course-reviews') : startReview();
     if (d.pick !== undefined) return pick(+d.pick);
     if (t.hasAttribute('data-next')) return next();
     if (t.hasAttribute('data-retry')) return retry();
     if (t.hasAttribute('data-reread')) return readQuestion();
     if (t.hasAttribute('data-voice')) return voice();
     if (t.hasAttribute('data-close')) return closeDlg(true);
-    if (t.hasAttribute('data-reset') && confirm('集めた星・進度・復習・たびの手帳をリセットします。よろしいですか？')) { Object.assign(st, { lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, last: null, lastUnit: null }); save(); go('home'); }
+    if (t.hasAttribute('data-reset') && confirm('集めた星・進度・復習・たびの手帳をリセットします。よろしいですか？')) { Object.assign(st, { lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), last: null, lastUnit: null }); save(); go('home'); }
   });
   dialog.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; st.settings[k] = e.target.checked; save(); if (!e.target.checked && k === 'speak') stopSpeak(); if (e.target.checked && k === 'sound') beep('ok'); if (k === 'bgm') { e.target.checked ? bgmStart() : bgmStop(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopSpeak(); stopListen(); bgmStop(); } else if (st.settings.bgm) bgmStart(); });
