@@ -301,7 +301,7 @@
       <div class="hero">
         <div class="hero-art">
           ${img('home_hero_background', 'hero-backdrop', 'たびするドリル')}
-          ${Avatar.portrait({ outfit: 'plain', scarf: 'red' }, '', 'portrait-cover')}
+          ${Avatar.portrait(st.avatar, '', 'portrait-cover')}
         </div>
         <span class="cover-spark spark-left" aria-hidden="true">✦</span>
         <span class="cover-spark spark-right" aria-hidden="true">✧</span>
@@ -330,6 +330,8 @@
     save();
     const badge = $('.who .haniwa-portrait');
     if (badge) badge.outerHTML = profilePortrait(st);
+    const cover = $('.hero-art .portrait-cover');
+    if (cover) cover.outerHTML = Avatar.portrait(st.avatar, '', 'portrait-cover');
   }
 
   function openTutorial() {

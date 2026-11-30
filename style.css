@@ -34,8 +34,8 @@ img{display:block;max-width:100%}
   border-radius:0;
   background:none;
   pointer-events:none;
-  --scarf-top:42%;
 }
+.hero-art .portrait-cover.outfit-heian{top:56%;left:15%;width:46%}
 .stack{display:flex;flex-direction:column;gap:12px;padding:0 20px;margin-top:-8px;position:relative}
 .pill{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:70px;border:2.5px solid var(--line);border-radius:36px 32px 38px 30px/32px 38px 30px 36px;padding:8px 18px 8px 10px;font-weight:900;font-size:28px;letter-spacing:.14em;box-shadow:0 4px 0 #cdb08a;text-align:left;transition:transform .08s,box-shadow .08s}
 .pill:active{transform:translateY(4px);box-shadow:0 0 0 #cdb08a}
