@@ -307,7 +307,7 @@
         <button class="gear" data-nav="settings" aria-label="設定">⚙</button>
       </div>
       <div class="stack">
-        <button class="pill sci" ${st.grade === 'j' ? 'data-course="j-sci"' : 'data-course="sci"'}><span class="ic">${img('ic_sci')}</span><span class="tx">理科${st.grade === 'j' ? `<small>中1・中2・中3</small>` : ''}</span><span class="chev">›</span></button>
+        <button class="pill sci" ${st.grade === 'j' ? 'data-course="j-sci"' : 'data-course="sci"'}><span class="ic">${img('ic_sci')}</span><span class="tx">理科</span><span class="chev">›</span></button>
         <div class="home-subject">
           <button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev" aria-hidden="true">›</span></button>
         </div>
@@ -382,7 +382,7 @@
   let socTab = null;
   function soc() {
     const areas = st.grade === 'j'
-      ? [['j-geo', '地図・世界と日本の地域'], ['j-his', '古代から現代まで'], ['j-civ', '政治・経済・国際社会']]
+      ? [['j-his', '年表から時代をたどる'], ['j-geo', '地図と世界・日本のくらし'], ['j-civ', '政治・経済とわたしたち']]
       : [['his', '年表から時代をたどる'], ['geo', '地図とくらし・政治']];
     main.innerHTML = `${header('soc', '📖 社会', 'home', '', img('hd2', 'deco'), true)}
       <div class="list course-social">${areas.map(([route, subtitle]) => {
@@ -572,7 +572,7 @@
     beep(r.ok >= Math.ceil(n * 0.75) ? 'clear' : 'ng');
   }
 
-  // ---- 小学生の単元と駅 ----
+  // ---- 単元と駅 ----
   const courseOf = (route) => C.subjects[route];
   const routeBack = (route) => courseOf(route).s === 'soc' ? 'soc' : 'home';
   const timelineHtml = (junior) => `<ol class="history-timeline">${(junior ? C.juniorTimeline : C.timeline).map(([era, line]) => `<li><b>${era}</b><span>${line}</span></li>`).join('')}</ol>`;
@@ -616,7 +616,7 @@
           <button class="link" data-course-review="${route}" ${due || activeReview ? '' : 'disabled'}>${activeReview ? '復習のつづき' : `復習${due ? ` ${due}問` : ''}`}</button></div>
         ${due > 1 && !activeReview ? `<details class="course-intro course-review-list"><summary>復習する問題をえらぶ</summary><ul>${reviewIds.map((id) => `<li><button data-course-review="${route}" data-review-item="${id}">${esc(C.bank[id].q)}</button></li>`).join('')}</ul></details>` : ''}
         ${historyRoute && sawTimeline ? `<details class="course-intro"><summary>歴史の年表</summary>${timelineHtml(junior)}</details>` : ''}
-        ${route === 'j-sci' ? `<nav class="course-links course-years" aria-label="学年をえらぶ">${[1, 2, 3].map((year) => `<a href="#course-year-${year}">中${year}</a>`).join('')}</nav>` : ''}
+        ${route === 'j-sci' ? `<nav class="course-years" aria-label="学年をえらぶ">${[1, 2, 3].map((year) => `<a class="tool" href="#course-year-${year}">中${year}</a>`).join('')}</nav>` : ''}
         <section id="course-units" aria-label="単元と駅">${groups}</section>
         ${C.sourceUnits[route].length ? `<details class="course-intro course-review-list"><summary>教材の単元名で探す</summary><ul>${C.sourceUnits[route].map((unit) => {
           const station = unit.stations.find((entry) => !st.course.completed[entry.id]) || unit.stations[0];

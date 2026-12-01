@@ -444,7 +444,7 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .tour-gift button:disabled{background:#e8edcf;color:#50643d}
 .registration-scarf-note{margin:-4px 0 8px;font-size:12px;color:var(--ink2)}
 
-/* 小学生の駅と図問題 */
+/* 学習の駅と図問題 */
 .pill.math,.hd.math{background:#e8d9ec}
 .pill.lang,.hd.lang{background:#d7e7e5}
 .stack .course-cover-icon{font-size:26px}
@@ -464,6 +464,10 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .course-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-block:6px}
 .course-links a,.course-links button{color:#69482b;min-height:44px;padding:6px 8px;align-content:center;text-underline-offset:3px;font-weight:900}
 .course-links button:disabled{opacity:.45}
+.course-years{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.course-years .tool{display:grid;place-items:center;color:var(--ink);text-decoration:none}
+.course-year{margin:18px 0 6px;padding-inline:6px;font-size:1rem;color:var(--ink2)}
+.course-year:first-child{margin-top:0}
 .course-unit{margin:0 0 11px;border:1px solid #d9bd96;border-radius:17px;background:#fffaf2}
 .course-unit summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;min-height:54px;cursor:pointer;border-radius:16px;background:#f4e4c9;font-weight:900;list-style:none}
 .course-unit summary::-webkit-details-marker{display:none}
@@ -602,7 +606,3 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .background-picker .acts{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;gap:8px}
 dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 8px;min-height:44px;font-size:14px}
 .background-picker .go:disabled{opacity:.55}
-
-.course-year{margin:18px 0 6px;padding-inline:6px;font-size:1rem;color:#5f492f}
-.course-years{justify-content:flex-start;gap:8px}
-.course-years a{padding-inline:13px;border-radius:20px;background:#eee7be}
