@@ -22,6 +22,8 @@
       purchased,
       selected: purchased.includes(saved?.selected) || (known(saved?.selected) && starFree({ stars: count(saved?.stars) }, saved.selected)) ? saved.selected : 'snow',
       earned: count(saved?.earned),
+      bonus: count(saved?.bonus),
+      welcomed: typeof saved?.welcomed === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.welcomed) ? saved.welcomed : '',
       stars: count(saved?.stars),
       tickets: count(saved?.tickets),
       used: Array.isArray(saved?.used) ? [...new Set(saved.used.filter(day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)))] : []
@@ -35,8 +37,17 @@
     profile.cover.stars = Math.max(profile.cover.stars, profile.stars || 0);
   }
   const spent = (wallet) => wallet.purchased.reduce((sum, key) => sum + (starFree(wallet, key) ? 0 : catalog[key].cost), 0) + wallet.tickets * ticketCost;
-  const balance = (wallet) => Math.max(0, wallet.earned - spent(wallet));
+  const balance = (wallet) => Math.max(0, wallet.earned + wallet.bonus - spent(wallet));
   const ticketsLeft = (wallet) => Math.max(0, wallet.tickets - wallet.used.length);
+  // 3日以上あいて戻ってきた日に、おかえりボーナスをコイン1枚（その日1回だけ）
+  function welcomeBack(profile, key, previousDay) {
+    const wallet = profile.cover;
+    if (!previousDay || wallet.welcomed === key) return false;
+    if ((J.dateOf(key) - J.dateOf(previousDay)) / 86400000 < 3) return false;
+    wallet.bonus++;
+    wallet.welcomed = key;
+    return true;
+  }
   function buyTicket(wallet) {
     if (balance(wallet) < ticketCost || ticketsLeft(wallet) >= 3) return false;
     wallet.tickets++;
@@ -96,5 +107,5 @@
       <div class="acts"><button class="tool" data-close>もどる</button><button class="go" data-background-apply ${active || (!owned && !enough) ? 'disabled' : ''}>${action}</button></div>
     </div>`;
   }
-  window.PD_COVER_BACKGROUNDS = { clean, sync, balance, select, known, art, picker, buyTicket, useTickets, ticketsLeft, streakRow };
+  window.PD_COVER_BACKGROUNDS = { clean, sync, balance, select, known, art, picker, buyTicket, welcomeBack, useTickets, ticketsLeft, streakRow };
 })();

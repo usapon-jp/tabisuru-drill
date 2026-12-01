@@ -62,6 +62,7 @@
   // 1日のコイン：5分シール1 + 正解10問ごと1 + 復習1回 + クエスト全達成1（1日3枚まで）
   const dayCoins = (key, day) => Math.min(3, (hasSeal(day) ? 1 : 0) + Math.floor(day.correct / 10) + (day.review > 0 ? 1 : 0) + (quests(key, day).every(done) ? 1 : 0));
   const coinsEarned = (profile) => Object.entries(profile.journey).reduce((sum, [key, day]) => sum + dayCoins(key, day), 0);
+  const lastVisitBefore = (profile, key) => Object.entries(profile.journey).filter(([day, d]) => day < key && d.visits).map(([day]) => day).sort().pop() || '';
   const active = (day) => !!day && day.answered > 0;
   const dateOf = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
   const back = (key, n) => { const d = dateOf(key); d.setDate(d.getDate() - n); return dayKey(d); };
@@ -181,5 +182,5 @@
     </section>`;
   }
 
-  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, dayCoins, coinsEarned, streak, missedDays, sciCorrect, earned, earnedStudySeal, studyMinutes, trophy, home, calendar, trophies };
+  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, dateOf, lastVisitBefore, dayCoins, coinsEarned, streak, missedDays, sciCorrect, earned, earnedStudySeal, studyMinutes, trophy, home, calendar, trophies };
 })();

@@ -180,15 +180,18 @@
   const coinLine = (r) => { const n = J.coinsEarned(st) - r.coinsBefore; return n > 0 ? `<li>🪙 コイン +${n}枚</li>` : ''; };
   function syncVisit() {
     const key = today();
+    const previousDay = J.lastVisitBefore(st, key);
     const visited = J.visit(st, key);
+    const welcomed = Backgrounds.welcomeBack(st, key, previousDay);
+    if (welcomed) welcomeNote = true;
     const souvenirs = Avatar.sync(st);
     const missed = J.missedDays(st, key);
     const bridged = Backgrounds.useTickets(st.cover, missed);
     if (bridged) ticketNote = missed.length;
-    if (visited || souvenirs.length || bridged) save();
+    if (visited || souvenirs.length || bridged || welcomed) save();
     return key;
   }
-  let coverDay = '', ticketNote = 0;
+  let coverDay = '', ticketNote = 0, welcomeNote = false;
   let journeyPage = 'calendar', journeyMonth = '', journeyDay = '';
   function flushStudy() {
     if (!run || run.studyStarted === null) return;
@@ -328,7 +331,8 @@
 
   function homeStreak() {
     const note = ticketNote ? `<p class="streak-note streak-used">🛡 おまもりを${ticketNote}まい使って、連続記録をつないだよ！</p>` : '';
-    return Backgrounds.streakRow(st, coverDay) + note;
+    const welcome = welcomeNote ? '<p class="streak-note streak-used">🍃 おかえり！ また会えてうれしいな。コインを1枚プレゼント。</p>' : '';
+    return welcome + Backgrounds.streakRow(st, coverDay) + note;
   }
   function applyAvatar(outfit, scarf) {
     Object.assign(st.avatar, { outfit, scarf });
