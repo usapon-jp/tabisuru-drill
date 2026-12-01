@@ -95,18 +95,19 @@
     if (run.ok === run.items.length) day.perfect++;
   }
 
-  function home(profile, key, collection) {
+  function home(profile, key, collection, coins) {
     const rows = quests(key, profile.journey[key]);
     const count = rows.filter(done).length;
     return `<section class="journey-card daily-card" aria-labelledby="daily-title">
       <div class="journey-head"><h2 id="daily-title">きょうのクエスト</h2><span>${count}/${rows.length} 達成</span></div>
       <ul class="quest-list">${rows.map((row) => `<li class="${done(row) ? 'quest-done' : ''}"><span aria-hidden="true">${done(row) ? '✓' : '○'}</span><span>${row.name}</span><strong>${row.progress}/${row.goal}${row.unit || ''}</strong></li>`).join('')}</ul>
-      <p class="daily-note">${hasSeal(profile.journey[key]) ? '★ きょうのクエストシールをもらったよ！' : '好きな教科を5分とくと ★ クエストシール'}</p>
+      <p class="daily-note">${hasSeal(profile.journey[key]) ? '★ クエストシールとコイン1枚をもらったよ！' : '好きな教科を5分とくと ★ シールとコイン'}</p>
       <div class="journey-links">
         <button data-journey="calendar"><span aria-hidden="true">🍃</span>たびの手帳</button>
         <button data-journey="trophies"><span aria-hidden="true">🏆</span>トロフィー</button>
         <button data-collection-open><span aria-hidden="true">🎁</span>おみやげ <small>${collection.owned}/${collection.total}</small></button>
       </div>
+      <button class="background-link" data-background-open><span>🖼 表紙の背景</span><strong><i class="travel-coin" aria-hidden="true"></i><span data-background-balance>${coins}</span>コイン</strong></button>
     </section>`;
   }
 

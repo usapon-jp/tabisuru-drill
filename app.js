@@ -4,6 +4,7 @@
   const Q = window.PD_QUESTIONS, LV = window.PD_LEVELS, SUB = window.PD_SUBJECTS, A = window.PD_ART;
   const J = window.PD_JOURNEY;
   const Avatar = window.PD_AVATAR;
+  const Backgrounds = window.PD_COVER_BACKGROUNDS;
   const C = window.PD_CURRICULUM, D = window.PD_DIAGRAMS;
   const byId = C.bank;
   const $ = (s) => document.querySelector(s);
@@ -23,8 +24,8 @@
   };
   const PCOLORS = Object.keys(PROFILE_PALETTE);
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, v: 2 } });
-  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), cover: Backgrounds.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, v: 2 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.cover = Backgrounds.clean(p.cover); Backgrounds.sync(o); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
   const STORAGE_LOCK = KEY2 + ':save';
   const loadedProfiles = new Map();
   const readRoot = () => {
@@ -85,6 +86,7 @@
   }
   function save(removedId) {
     if (isNew || reloadForConflict) return;
+    Backgrounds.sync(st);
     root.profiles[st.id] = st;
     root.active = st.id;
     const profile = JSON.parse(JSON.stringify(st));
@@ -280,7 +282,7 @@
       }
     }
     if (route.name === 'dialog') {
-      ({ profile: profileDialog, outfits: openOutfits, transfer: transferDialog, settings })[route.kind](route.arg);
+      ({ profile: profileDialog, outfits: openOutfits, backgrounds: openBackgrounds, transfer: transferDialog, settings })[route.kind](route.arg);
     }
   });
 
@@ -299,10 +301,7 @@
     const reviewInProgress = st.grade === 'e' && Object.keys(st.course.active).some((key) => key.startsWith('review-'));
     main.innerHTML = `
       <div class="hero">
-        <div class="hero-art">
-          ${img('home_hero_background', 'hero-backdrop', 'たびするドリル')}
-          ${Avatar.portrait(st.avatar, '', 'portrait-cover')}
-        </div>
+        ${Backgrounds.art(st.cover.selected, st.avatar)}
         <span class="cover-spark spark-left" aria-hidden="true">✦</span>
         <span class="cover-spark spark-right" aria-hidden="true">✧</span>
         <button class="who" data-nav="profile" aria-label="プロフィール">${profilePortrait(st)}${esc(st.name || 'なまえ')}<b>▾</b></button>
@@ -321,7 +320,7 @@
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
         <button class="pill f" data-review ${revN || reviewInProgress ? '' : 'disabled style="opacity:.6"'}><span class="ic">${img('ic_fuku')}</span><span class="tx">復習${revN ? '' : ''}</span></button>
       </div>
-      ${J.home(st, coverDay, Avatar.collection(st.avatar))}
+      ${J.home(st, coverDay, Avatar.collection(st.avatar), Backgrounds.balance(st.cover))}
       <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<button class="link" data-tour-open>はじめてガイド</button><a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
   }
 
@@ -560,7 +559,7 @@
     save();
     const newTrophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const questReward = J.hasSeal(st.journey[key]) && (r.questBefore.key !== key || !r.questBefore.earned);
-    const rewards = `${questReward ? '<li>★ クエストシールをゲット！</li>' : ''}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
+    const rewards = `${questReward ? '<li>★ クエストシールとコイン1枚をゲット！</li>' : ''}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
     const revN = st.review.filter((id) => byId[id] && inGrade(byId[id])).length;
     const toList = r.mode === 'unit' ? `<button class="go y" data-group="${findUnit(r.unitId).g.key}">単元いちらん</button>` : r.mode === 'weak' || r.mode === 'hmix' || r.mode === 'gmix' || (r.mode === 'stage' && r.s === 'soc') ? '<button class="go y" data-go="soc">社会へ</button>' : '';
     main.innerHTML = `<div class="res">
@@ -883,7 +882,7 @@
     const mastered = session.answers.filter((answer) => answer.mastered).length;
     const trophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const gotSeal = J.hasSeal(st.journey[day]) && (r.questBefore.key !== day || !r.questBefore.earned);
-    const rewards = `${gotSeal ? '<li>★ クエストシールをゲット！</li>' : ''}${trophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
+    const rewards = `${gotSeal ? '<li>★ クエストシールとコイン1枚をゲット！</li>' : ''}${trophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
     main.innerHTML = `<div class="res course-result">
       <div class="big-img">${img('h_wave', '', '')}</div><h2>${review ? '復習できたよ' : '駅にとうちゃく！'}</h2>
       <p>${esc(station?.title || courseOf(route).name)}</p>
@@ -953,6 +952,38 @@
         <button class="go" data-close>とじる</button></div>`;
     showDialog('profile');
   }
+  let backgroundDraft = null, savingBackground = false;
+  function renderBackgrounds() {
+    dialog.innerHTML = Backgrounds.picker(st, backgroundDraft);
+    dialog.querySelector('[data-background-option][aria-pressed="true"]').focus();
+  }
+  function openBackgrounds() {
+    backgroundDraft = st.cover.selected;
+    dialog.setAttribute('aria-labelledby', 'background-title');
+    renderBackgrounds();
+    showDialog('backgrounds');
+  }
+  async function applyBackground(button) {
+    if (savingBackground || reloadForConflict) return;
+    const profile = st;
+    const previous = profile.cover;
+    const selected = Backgrounds.clean(previous);
+    if (!Backgrounds.select(selected, backgroundDraft)) return;
+    profile.cover = selected;
+    button.disabled = savingBackground = true;
+    try { await save(); }
+    finally { savingBackground = false; }
+    if (reloadForConflict) {
+      profile.cover = previous;
+      return;
+    }
+    if (profile !== st) return;
+    const cover = $('.hero .hero-art');
+    if (cover) cover.outerHTML = Backgrounds.art(st.cover.selected, st.avatar);
+    const coins = $('[data-background-balance]');
+    if (coins) coins.textContent = Backgrounds.balance(st.cover);
+    if (currentRoute()?.kind === 'backgrounds') closeDlg(true);
+  }
   let outfitDraft = null;
   function renderOutfits() {
     dialog.innerHTML = Avatar.picker(st, outfitDraft);
@@ -967,6 +998,7 @@
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     outfitDraft = null;
+    backgroundDraft = null;
     dialog.removeAttribute('aria-labelledby');
   });
   const encode = () => { const { id, ...p } = st; return 'TD1.' + btoa(unescape(encodeURIComponent(JSON.stringify(p)))); };
@@ -999,6 +1031,12 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
+    if ('backgroundOpen' in d) return openBackgrounds();
+    if (backgroundDraft && Backgrounds.known(d.backgroundOption)) {
+      backgroundDraft = d.backgroundOption;
+      return renderBackgrounds();
+    }
+    if (backgroundDraft && 'backgroundApply' in d) return applyBackground(t);
     if ('outfitOpen' in d || 'collectionOpen' in d) return openOutfits(d.outfitOpen);
     if (outfitDraft && (Avatar.knownLook(d.tryOutfit) || Avatar.knownScarf(d.tryScarf))) {
       if (d.tryOutfit) outfitDraft.outfit = d.tryOutfit;
