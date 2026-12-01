@@ -7,7 +7,7 @@
     const [, month, date] = key.split('-');
     return `${Number(month)}月${Number(date)}日`;
   };
-  const empty = { visits: 0, rounds: 0, studyMs: 0, answered: 0, correct: 0, science: 0, perfect: 0 };
+  const empty = { visits: 0, rounds: 0, studyMs: 0, answered: 0, correct: 0, science: 0, perfect: 0, review: 0, sci: 0 };
   const count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
   function clean(value) {
     return Object.fromEntries(Object.entries(value || {}).filter(([key, day]) => (
@@ -59,6 +59,30 @@
     ];
   }
 
+  // 1日のコイン：5分シール1 + 正解10問ごと1 + 復習1回 + クエスト全達成1（1日3枚まで）
+  const dayCoins = (key, day) => Math.min(3, (hasSeal(day) ? 1 : 0) + Math.floor(day.correct / 10) + (day.review > 0 ? 1 : 0) + (quests(key, day).every(done) ? 1 : 0));
+  const coinsEarned = (profile) => Object.entries(profile.journey).reduce((sum, [key, day]) => sum + dayCoins(key, day), 0);
+  const active = (day) => !!day && day.answered > 0;
+  const dateOf = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+  const back = (key, n) => { const d = dateOf(key); d.setDate(d.getDate() - n); return dayKey(d); };
+  // 連続記録：ドリルを1問でも解いた日（おまもりチケットで埋めた日も続きとして数える）
+  function streak(profile, key) {
+    const used = profile.cover?.used || [];
+    const ok = (day) => active(profile.journey[day]) || used.includes(day);
+    let n = 0, day = ok(key) ? key : back(key, 1);
+    while (ok(day)) { if (active(profile.journey[day])) n++; day = back(day, 1); }
+    return n;
+  }
+  // 昨日までに休んだ日（最大2日）。前に続きがあるときだけ返す。
+  function missedDays(profile, key) {
+    const used = profile.cover?.used || [];
+    const ok = (day) => active(profile.journey[day]) || used.includes(day);
+    if (ok(key)) return [];
+    const list = [];
+    let day = back(key, 1);
+    while (!ok(day) && list.length < 3) { list.push(day); day = back(day, 1); }
+    return ok(day) && list.length <= 2 ? list : [];
+  }
   const earned = (profile) => tally(profile).filter((item) => item[3] >= item[4]).map((item) => item[1]);
   function trophy(profile, id) {
     const [, , , progress, goal] = tally(profile).find((item) => item[5] === id);
@@ -81,27 +105,30 @@
     }
     return true;
   }
-  function answer(profile, key, correct) {
+  function answer(profile, key, correct, isScience) {
     visit(profile, key);
     const day = profile.journey[key];
     day.answered++;
-    if (correct) day.correct++;
+    if (correct) { day.correct++; if (isScience) day.sci++; }
   }
+  const sciCorrect = (profile) => Object.values(profile.journey).reduce((sum, day) => sum + day.sci, 0);
   function record(profile, key, run) {
     visit(profile, key);
     const day = profile.journey[key];
     day.rounds++;
     if (run.s === 'sci') day.science++;
+    if (run.mode === 'review' || run.course?.review) day.review++;
     if (run.ok === run.items.length) day.perfect++;
   }
 
-  function home(profile, key, collection, coins) {
+  function home(profile, key, collection, coins, extra = '') {
     const rows = quests(key, profile.journey[key]);
     const count = rows.filter(done).length;
     return `<section class="journey-card daily-card" aria-labelledby="daily-title">
       <div class="journey-head"><h2 id="daily-title">きょうのクエスト</h2><span>${count}/${rows.length} 達成</span></div>
       <ul class="quest-list">${rows.map((row) => `<li class="${done(row) ? 'quest-done' : ''}"><span aria-hidden="true">${done(row) ? '✓' : '○'}</span><span>${row.name}</span><strong>${row.progress}/${row.goal}${row.unit || ''}</strong></li>`).join('')}</ul>
       <p class="daily-note">${hasSeal(profile.journey[key]) ? '★ クエストシールとコイン1枚をもらったよ！' : '好きな教科を5分とくと ★ シールとコイン'}</p>
+      ${extra}
       <div class="journey-links">
         <button data-journey="calendar"><span aria-hidden="true">🍃</span>たびの手帳</button>
         <button data-journey="trophies"><span aria-hidden="true">🏆</span>トロフィー</button>
@@ -122,8 +149,8 @@
       const date = `${month}-${pad(i)}`;
       const day = profile.journey[date] || empty;
       const quest = hasSeal(day);
-      const status = quest ? '5分のシールを獲得' : day.answered ? 'ドリルをといた日' : day.visits ? 'おとずれた日' : '';
-      cells.push(`<button data-journey-day="${date}" aria-label="${dayName(date)}${status ? ' ' + status : ''}" aria-pressed="${date === selected}" ${date > key ? 'disabled' : ''}>${i}<small aria-hidden="true">${quest ? '★' : day.answered ? '✿' : day.visits ? '🍃' : ''}</small></button>`);
+      const status = (profile.cover?.used || []).includes(date) ? 'おまもりでつないだ日' : quest ? '5分のシールを獲得' : day.answered ? 'ドリルをといた日' : day.visits ? 'おとずれた日' : '';
+      cells.push(`<button data-journey-day="${date}" aria-label="${dayName(date)}${status ? ' ' + status : ''}" aria-pressed="${date === selected}" ${date > key ? 'disabled' : ''}>${i}<small aria-hidden="true">${(profile.cover?.used || []).includes(date) ? '🛡' : quest ? '★' : day.answered ? '✿' : day.visits ? '🍃' : ''}</small></button>`);
     }
     return `<div class="journey-card calendar">
       <div class="journey-head">
@@ -133,7 +160,7 @@
       </div>
       <p class="calendar-login">🍃 ${profile.journey[key]?.visits ? 'きょうのシールをもらったよ！' : 'おとずれた日にシールを1まい'} <strong>${logged}まい</strong></p>
       <div class="calendar-grid">${[...'日月火水木金土'].map((name) => `<span>${name}</span>`).join('')}${cells.join('')}</div>
-      <p class="calendar-legend">🍃 おとずれた日　✿ ドリル　★ 5分のシール</p>
+      <p class="calendar-legend">🍃 おとずれた日　✿ ドリル　★ 5分のシール　🛡 おまもり</p>
       <div class="calendar-day" aria-live="polite"><strong>${dayName(selected)}</strong><span>${current.answered}問 といた ・ ${current.correct}問 せいかい ・ ${Math.floor(current.studyMs / 60000)}分</span></div>
     </div>`;
   }
@@ -154,5 +181,5 @@
     </section>`;
   }
 
-  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, earned, earnedStudySeal, studyMinutes, trophy, home, calendar, trophies };
+  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, dayCoins, coinsEarned, streak, missedDays, sciCorrect, earned, earnedStudySeal, studyMinutes, trophy, home, calendar, trophies };
 })();

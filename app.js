@@ -177,14 +177,18 @@
   // ---- 画面の遷移 ----
   let run = null, view = 'home', viewArg = null;
   const today = () => J.dayKey(new Date());
+  const coinLine = (r) => { const n = J.coinsEarned(st) - r.coinsBefore; return n > 0 ? `<li>🪙 コイン +${n}枚</li>` : ''; };
   function syncVisit() {
     const key = today();
     const visited = J.visit(st, key);
     const souvenirs = Avatar.sync(st);
-    if (visited || souvenirs.length) save();
+    const missed = J.missedDays(st, key);
+    const bridged = Backgrounds.useTickets(st.cover, missed);
+    if (bridged) ticketNote = missed.length;
+    if (visited || souvenirs.length || bridged) save();
     return key;
   }
-  let coverDay = '';
+  let coverDay = '', ticketNote = 0;
   let journeyPage = 'calendar', journeyMonth = '', journeyDay = '';
   function flushStudy() {
     if (!run || run.studyStarted === null) return;
@@ -318,10 +322,14 @@
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
         <button class="pill f" data-review ${revN || reviewInProgress ? '' : 'disabled style="opacity:.6"'}><span class="ic">${img('ic_fuku')}</span><span class="tx">復習${revN ? '' : ''}</span></button>
       </div>
-      ${J.home(st, coverDay, Avatar.collection(st.avatar), Backgrounds.balance(st.cover))}
+      ${J.home(st, coverDay, Avatar.collection(st.avatar), Backgrounds.balance(st.cover), homeStreak())}
       <div class="foot"><span>集めた星 ★ ${st.stars}</span>${revN ? `<span>復習 ${revN}問</span>` : ''}<button class="link" data-tour-open>はじめてガイド</button><a href="guide.html">遊び方</a><a href="credits.html">画像の出典</a></div>`;
   }
 
+  function homeStreak() {
+    const note = ticketNote ? `<p class="streak-note streak-used">🛡 おまもりを${ticketNote}まい使って、連続記録をつないだよ！</p>` : '';
+    return Backgrounds.streakRow(st, coverDay) + note;
+  }
   function applyAvatar(outfit, scarf) {
     Object.assign(st.avatar, { outfit, scarf });
     save();
@@ -432,7 +440,7 @@
     if (!items.length) return go('home');
     const key = today();
     run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null,
-      studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
+      studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st), coinsBefore: J.coinsEarned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
     go('quiz');
   }
   // 同じ段階でも毎回ちがう問題が出るように、前回まちがえた問題（最大2問）と、しばらく出ていない問題を混ぜる
@@ -499,7 +507,7 @@
     const outfit = ok ? Avatar.correct(st.avatar, q.id) : '';
     if (outfit) run.outfitsEarned.push(outfit);
     if (!run.retry) {
-      J.answer(st, today(), ok);
+      J.answer(st, today(), ok, run.s === 'sci');
       if (ok) {
         run.ok++; run.starsGot++; st.stars++; st.review = st.review.filter((id) => id !== q.id);
         if (q.era) { const f = G().flatMap((g) => g.units).filter((u) => u.ids.includes(q.id)); f.forEach((u) => { const e = st.unit[u.id] = st.unit[u.id] || { right: [], pass: false }; if (!e.right.includes(q.id)) e.right.push(q.id); }); }
@@ -559,7 +567,7 @@
     save();
     const newTrophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const questReward = J.hasSeal(st.journey[key]) && (r.questBefore.key !== key || !r.questBefore.earned);
-    const rewards = `${questReward ? '<li>★ クエストシールとコイン1枚をゲット！</li>' : ''}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
+    const rewards = `${questReward ? '<li>★ クエストシールをゲット！</li>' : ''}${coinLine(r)}${newTrophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
     const revN = st.review.filter((id) => byId[id] && inGrade(byId[id])).length;
     const toList = r.mode === 'unit' ? `<button class="go y" data-group="${findUnit(r.unitId).g.key}">単元いちらん</button>` : r.mode === 'weak' || r.mode === 'hmix' || r.mode === 'gmix' || (r.mode === 'stage' && r.s === 'soc') ? '<button class="go y" data-go="soc">社会へ</button>' : '';
     main.innerHTML = `<div class="res">
@@ -662,7 +670,7 @@
       items: session.items.map((id) => C.bank[id]), i: session.answers.length,
       ok: session.answers.filter((a) => a.ok).length,
       studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st),
-      questBefore: { key: day, earned: J.hasSeal(st.journey[day]) }
+      coinsBefore: J.coinsEarned(st), questBefore: { key: day, earned: J.hasSeal(st.journey[day]) }
     };
     const started = run;
     await save();
@@ -775,7 +783,7 @@
       const day = today(), id = q.concept || q.id;
       mastered = C.learn(st.course, q, ok, day, !run.course.station?.items.includes(q.id));
       session.answers.push({ ok, mastered });
-      J.answer(st, day, ok);
+      J.answer(st, day, ok, run.s === 'sci');
       if (ok) {
         run.ok++;
         st.stars++;
@@ -900,7 +908,7 @@
     const mastered = session.answers.filter((answer) => answer.mastered).length;
     const trophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const gotSeal = J.hasSeal(st.journey[day]) && (r.questBefore.key !== day || !r.questBefore.earned);
-    const rewards = `${gotSeal ? '<li>★ クエストシールとコイン1枚をゲット！</li>' : ''}${trophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
+    const rewards = `${gotSeal ? '<li>★ クエストシールをゲット！</li>' : ''}${coinLine(r)}${trophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
     main.innerHTML = `<div class="res course-result">
       <div class="big-img">${img('h_wave', '', '')}</div><h2>${review ? '復習できたよ' : '駅にとうちゃく！'}</h2>
       <p>${esc(station?.title || courseOf(route).name)}</p>
@@ -1050,6 +1058,7 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
+    if ('ticketBuy' in d) { if (Backgrounds.buyTicket(st.cover)) { save(); go('home'); } return; }
     if ('backgroundOpen' in d) return openBackgrounds();
     if (backgroundDraft && Backgrounds.known(d.backgroundOption)) {
       backgroundDraft = d.backgroundOption;

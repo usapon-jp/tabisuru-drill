@@ -3,15 +3,13 @@
   const J = window.PD_JOURNEY;
   const looks = {
     plain: { name: 'いつもの埴輪', image: 'avatar_plain', place: 'はじまりの姿' },
-    sprout: { name: 'ふたばのぼうし', image: 'avatar_sprout', place: '植物の国', how: '植物の問題に1問正解する' },
+    sprout: { name: 'ふたばのぼうし', image: 'avatar_sprout', place: '植物の国', how: '理科の問題に10問正解する', science: 10 },
     heian: { name: '十二単', image: 'avatar_heian', place: '平安の都', how: '「かな文字と宮廷の文学」の駅か「国風文化」をクリアする', junior: '「律令国家と貴族」をクリアする' },
     star: { name: '星あかりのぼうし', image: 'avatar_star', place: '5分クエスト', how: '好きな教科を5分といて、クエストシールを1枚集める' },
     traveler: { name: '旅びとの笠', image: 'avatar_traveler', place: 'たびの手帳', how: 'トロフィー「たびの手帳」をもらう', trophy: 'visits' }
   };
   const scarves = { none: 'なし', red: 'あか', green: 'みどり' };
   const registrationScarf = 'red';
-  // 出題の並びや文面の変更で、別の問題が報酬対象になるのを防ぐ。
-  const plantQuestions = new Set(['sci-0-1', 'sci-0-7', 'sci-1-5', 'sci-2-1', 'j-sci-0-2', 'j-sci-1-4', 'j-sci-2-10']);
   const heianUnits = new Set(['heian2', 'j-kodai2']);
   const owns = (avatar, key) => key === 'plain' || avatar.earned.includes(key);
   const knownLook = (key) => Object.hasOwn(looks, key);
@@ -35,13 +33,15 @@
     avatar.earned.push(key);
     return key;
   }
-  const correct = (avatar, questionId) => plantQuestions.has(questionId) ? unlock(avatar, 'sprout') : '';
+  // 問題idに依存せず、理科の正解数で解放する（sync で判定）。
+  const correct = () => '';
   const passed = (avatar, unitId) => heianUnits.has(unitId) ? unlock(avatar, 'heian') : '';
   const souvenirs = Object.entries(looks).filter(([key]) => key !== 'plain');
   const collection = (avatar) => ({ owned: avatar.earned.length, total: souvenirs.length });
   function sync(profile) {
     const unlocked = [];
     if (!owns(profile.avatar, 'star') && J.earnedStudySeal(profile)) unlocked.push(unlock(profile.avatar, 'star'));
+    if (!owns(profile.avatar, 'sprout') && J.sciCorrect(profile) >= looks.sprout.science) unlocked.push(unlock(profile.avatar, 'sprout'));
     for (const [key, look] of souvenirs) {
       if (look.trophy && !owns(profile.avatar, key) && J.trophy(profile, look.trophy).earned) unlocked.push(unlock(profile.avatar, key));
     }
@@ -50,6 +50,7 @@
   const trophyLinks = (avatar) => Object.fromEntries(souvenirs.filter(([, look]) => look.trophy)
     .map(([key, look]) => [look.trophy, { key, name: owns(avatar, key) ? `${look.name}を着てみる` : 'おみやげを見る' }]));
   function hint(profile, key) {
+    if (key === 'sprout') return `理科の正解 ${Math.min(looks.sprout.science, J.sciCorrect(profile))}/${looks.sprout.science}問`;
     if (key === 'star') return `きょうは ${J.studyMinutes(profile, J.dayKey(new Date()))}/5分`;
     if (looks[key].trophy) {
       const trophy = J.trophy(profile, looks[key].trophy);
