@@ -295,10 +295,9 @@
   function home() {
     run = null;
     coverDay = syncVisit();
-    const resumeLabel = st.grade === 'j' ? contLabel() : '';
-    const revN = st.grade === 'j' ? st.review.filter((id) => byId[id] && inGrade(byId[id])).length
-      : Object.keys(C.subjects).reduce((sum, route) => sum + C.reviewItems(st.course, route, today(), st.review).length, 0);
-    const reviewInProgress = st.grade === 'e' && Object.keys(st.course.active).some((key) => key.startsWith('review-'));
+    const activeRoutes = C.routeKeys(st.grade);
+    const revN = activeRoutes.reduce((sum, route) => sum + C.reviewItems(st.course, route, today(), st.review).length, 0);
+    const reviewInProgress = activeRoutes.some((route) => st.course.active['review-' + route]);
     main.innerHTML = `
       <div class="hero">
         ${Backgrounds.art(st.cover.selected, st.avatar)}
@@ -308,10 +307,9 @@
         <button class="gear" data-nav="settings" aria-label="設定">⚙</button>
       </div>
       <div class="stack">
-        <button class="pill sci" ${st.grade === 'j' ? 'data-start="sci"' : 'data-course="sci"'}><span class="ic">${img('ic_sci')}</span><span class="tx">理科${st.grade === 'j' ? `<small>いまの段階：${stageLabel('sci')}</small>` : ''}</span><span class="chev">›</span></button>
+        <button class="pill sci" ${st.grade === 'j' ? 'data-course="j-sci"' : 'data-course="sci"'}><span class="ic">${img('ic_sci')}</span><span class="tx">理科${st.grade === 'j' ? `<small>中1・中2・中3</small>` : ''}</span><span class="chev">›</span></button>
         <div class="home-subject">
           <button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev" aria-hidden="true">›</span></button>
-          ${resumeLabel ? `<button class="resume-soc" data-cont><span aria-hidden="true">▶</span><strong>つづきから</strong><small>${esc(resumeLabel)}</small></button>` : ''}
         </div>
         ${st.grade === 'e' ? `<button class="pill math" data-course="math"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">算数</span><span class="chev">›</span></button>
         <button class="pill lang" data-course="lang"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語</span><span class="chev">›</span></button>` : ''}
@@ -383,15 +381,18 @@
   };
   let socTab = null;
   function soc() {
-    if (st.grade === 'j') return socLegacy();
+    const areas = st.grade === 'j'
+      ? [['j-geo', '地図・世界と日本の地域'], ['j-his', '古代から現代まで'], ['j-civ', '政治・経済・国際社会']]
+      : [['his', '年表から時代をたどる'], ['geo', '地図とくらし・政治']];
     main.innerHTML = `${header('soc', '📖 社会', 'home', '', img('hd2', 'deco'), true)}
-      <div class="list course-social">
-        <button class="row hi" data-course="his"><span class="ic" aria-hidden="true">📖</span><span class="nm">歴史<small>年表から時代をたどる</small></span><span class="chev">›</span></button>
-        <button class="row hi" data-course="geo"><span class="ic" aria-hidden="true">🗺</span><span class="nm">地理・公民<small>地図とくらし・政治</small></span><span class="chev">›</span></button>
-      </div>`;
+      <div class="list course-social">${areas.map(([route, subtitle]) => {
+        const subject = courseOf(route);
+        return `<button class="row hi" data-course="${route}"><span class="ic" aria-hidden="true">${subject.icon}</span><span class="nm">${subject.name}<small>${subtitle}</small></span><span class="chev">›</span></button>`;
+      }).join('')}${st.grade === 'j' ? '<button class="tool course-legacy" data-go="soc-old">これまでの社会ドリル</button>' : ''}</div>`;
   }
   function socLegacy() {
     run = null;
+    const resumeLabel = st.grade === 'j' ? contLabel() : '';
     if (!socTab) socTab = st.last && (st.last.t === 'geo' || st.last.t === 'gmix') ? 'geo' : 'his';
     const tabs = `<div class="tabs" role="tablist"><button data-tab="his" class="${socTab === 'his' ? 'on' : ''}">歴史</button><button data-tab="geo" class="${socTab === 'geo' ? 'on' : ''}">地理・公民</button></div>`;
     let body;
@@ -409,7 +410,7 @@
       body = `<button class="row hi" data-start="soc"><span class="ic" style="width:60px;font-size:30px">▶</span><span class="nm">ステップ学習<small>${stageLabel('soc')}の段階</small></span><span class="chev">›</span></button>
         <button class="row hi" data-gmix><span class="ic" style="width:60px;font-size:30px">🎲</span><span class="nm">おまかせ<small>いまの段階までの問題から${UNIT_MAX}問</small></span><span class="chev">›</span></button>`;
     }
-    main.innerHTML = `${header('soc', '📖 社会', 'home', '', st.grade === 'j' && socTab === 'his' ? '' : img('hd2', 'deco'))}${tabs}<div class="list">${body}</div>`;
+    main.innerHTML = `${header('soc', '📖 社会', 'home', '', st.grade === 'j' && socTab === 'his' ? '' : img('hd2', 'deco'))}${tabs}<div class="list">${resumeLabel ? `<button class="tool" data-cont>つづきから　${esc(resumeLabel)}</button>` : ''}${body}</div>`;
   }
 
   function units(key) {
@@ -456,7 +457,6 @@
   };
   const startSeq = () => { const n = nextUnit(); if (n) startUnit(n.u.id); };
   const startCont = () => { const t = st.last && st.last.t; if (t === 'hmix') return startHmix(); if (t === 'geo') return startStage('soc'); if (t === 'gmix') return startGmix(); return startSeq(); };
-  const startReview = () => start(null, 'review', shuffle(st.review.filter((id) => byId[id] && inGrade(byId[id])).map((id) => byId[id])).sort((x, y) => (y.weak || 0) - (x.weak || 0)).slice(0, SET_SIZE));
   const startWeak = () => start('soc', 'weak', shuffle(Q.filter((q) => inGrade(q) && q.era && q.weak)).slice(0, SET_SIZE));
   const startUnit = (id) => { const f = findUnit(id); if (!f) return; st.lastUnit = id; st.last = { t: 'seq' }; save(); start('soc', 'unit', unitSet(f.u), id); };
 
@@ -574,8 +574,8 @@
 
   // ---- 小学生の単元と駅 ----
   const courseOf = (route) => C.subjects[route];
-  const routeBack = (route) => route === 'his' || route === 'geo' ? 'soc' : 'home';
-  const timelineHtml = () => `<ol class="history-timeline">${C.timeline.map(([era, line]) => `<li><b>${era}</b><span>${line}</span></li>`).join('')}</ol>`;
+  const routeBack = (route) => courseOf(route).s === 'soc' ? 'soc' : 'home';
+  const timelineHtml = (junior) => `<ol class="history-timeline">${(junior ? C.juniorTimeline : C.timeline).map(([era, line]) => `<li><b>${era}</b><span>${line}</span></li>`).join('')}</ol>`;
   const stationButton = (station, next) => {
     const state = st.course.active[station.id] && !st.course.active[station.id].finalized ? 'とちゅう'
       : st.course.completed[station.id] ? '到着' : station === next ? 'つぎの駅' : '';
@@ -583,7 +583,8 @@
   };
   function courseReviews() {
     main.innerHTML = `${header('soc', '復習', 'home', '', '', true)}
-      <div class="list course-social">${Object.entries(C.subjects).map(([route, subject]) => {
+      <div class="list course-social">${C.routeKeys(st.grade).map((route) => {
+        const subject = courseOf(route);
         const n = C.reviewItems(st.course, route, today(), st.review).length;
         const pending = st.course.active['review-' + route];
         return `<button class="row hi" data-course="${route}" ${n || pending ? '' : 'disabled'}><span class="ic" aria-hidden="true">${subject.icon}</span><span class="nm">${subject.name}<small>${pending ? 'とちゅうの復習' : `${n}問`}</small></span><span class="chev">›</span></button>`;
@@ -591,39 +592,53 @@
   }
   function course(route) {
     const subject = courseOf(route);
+    const junior = subject.grade === 'j';
+    const historyRoute = route === 'his' || route === 'j-his';
+    const sawTimeline = junior ? st.course.juniorTimeline : st.course.timeline;
     const next = C.nextStation(st.course, route);
     const reviewIds = C.reviewItems(st.course, route, today(), st.review);
     const due = reviewIds.length;
     const activeReview = st.course.active['review-' + route];
-    const groups = C.units[route].map((unit) => {
+    const groups = C.units[route].map((unit, i, all) => {
       const count = unit.stations.filter((station) => st.course.completed[station.id]).length;
       const label = unit.unitNames.length > 1 ? unit.unitNames.join('・') : '';
-      return `<details class="course-unit" ${unit === (next?.unit || C.units[route][0]) ? 'open' : ''}>
+      const yearHeading = unit.year && all[i - 1]?.year !== unit.year
+        ? `<h2 id="course-year-${unit.year}" class="course-year" tabindex="-1">中学${unit.year}年</h2>` : '';
+      return `${yearHeading}<details class="course-unit" ${unit === (next?.unit || C.units[route][0]) ? 'open' : ''}>
         <summary><span>${esc(unit.title)}${label ? `<small>${esc(label)}</small>` : ''}</span><b>${count}/${unit.stations.length}駅</b></summary>
         <ol>${unit.stations.map((station) => stationButton(station, next)).join('')}</ol></details>`;
     }).join('');
     main.innerHTML = `${header(subject.s, `${subject.icon} ${subject.name}`, routeBack(route), '', '', true)}
       <div class="course-page">
-        ${route === 'his' && !st.course.timeline ? `<section class="course-intro"><h2>歴史の流れを見よう</h2>${timelineHtml()}</section>` : ''}
-        <button class="course-resume go" data-course-resume="${route}"><span>${next ? 'つづきから' : 'はじめから'}</span><small>${esc(next?.title || C.routes[route][0].title)}</small></button>
+        ${historyRoute && !sawTimeline ? `<section class="course-intro"><h2>歴史の流れを見よう</h2>${timelineHtml(junior)}</section>` : ''}
+        <button class="course-resume go" data-course-resume="${route}"><span>${next ? 'つづきから' : 'はじめから'}</span><small>${esc(junior ? (next || C.routes[route][0]).unit.title : next?.title || C.routes[route][0].title)}</small></button>
         <div class="course-links"><a href="#course-units">単元をえらぶ</a>
           <button class="link" data-course-review="${route}" ${due || activeReview ? '' : 'disabled'}>${activeReview ? '復習のつづき' : `復習${due ? ` ${due}問` : ''}`}</button></div>
         ${due > 1 && !activeReview ? `<details class="course-intro course-review-list"><summary>復習する問題をえらぶ</summary><ul>${reviewIds.map((id) => `<li><button data-course-review="${route}" data-review-item="${id}">${esc(C.bank[id].q)}</button></li>`).join('')}</ul></details>` : ''}
-        ${route === 'his' && st.course.timeline ? `<details class="course-intro"><summary>歴史の年表</summary>${timelineHtml()}</details>` : ''}
+        ${historyRoute && sawTimeline ? `<details class="course-intro"><summary>歴史の年表</summary>${timelineHtml(junior)}</details>` : ''}
+        ${route === 'j-sci' ? `<nav class="course-links course-years" aria-label="学年をえらぶ">${[1, 2, 3].map((year) => `<a href="#course-year-${year}">中${year}</a>`).join('')}</nav>` : ''}
         <section id="course-units" aria-label="単元と駅">${groups}</section>
-        <details class="course-intro course-review-list"><summary>教材の単元名で探す</summary><ul>${C.sourceUnits[route].map((unit) => {
+        ${C.sourceUnits[route].length ? `<details class="course-intro course-review-list"><summary>教材の単元名で探す</summary><ul>${C.sourceUnits[route].map((unit) => {
           const station = unit.stations.find((entry) => !st.course.completed[entry.id]) || unit.stations[0];
           return `<li><button data-source-station="${station.id}">${esc(unit.name)}<small> › ${esc(station.title)}</small></button></li>`;
-        }).join('')}</ul></details>
-        ${route === 'his' ? '<button class="tool course-legacy" data-go="soc-old">これまでの歴史ドリル</button>' : route === 'sci' || route === 'geo'
+        }).join('')}</ul></details>` : ''}
+        ${historyRoute || route === 'j-geo' || route === 'j-civ' ? '<button class="tool course-legacy" data-go="soc-old">これまでの社会ドリル</button>' : subject.s === 'sci' || route === 'geo'
           ? `<button class="tool course-legacy" data-start="${subject.s}">これまでのステップ学習</button>${route === 'geo' ? '<button class="tool course-legacy" data-gmix>おまかせ</button>' : ''}` : ''}
       </div>`;
     // URLのフラグメントをアプリ内の履歴に追加しない。
-    $('[href="#course-units"]').onclick = (event) => { event.preventDefault(); $('#course-units summary').focus(); $('#course-units').scrollIntoView({ block: 'start' }); };
+    for (const link of main.querySelectorAll('a[href^="#course-"]')) {
+      link.onclick = (event) => {
+        event.preventDefault();
+        const target = $(link.hash);
+        const focusable = target.querySelector('summary') || target;
+        focusable.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+      };
+    }
   }
 
   async function startCourse(route, station, review = false, reviewItem) {
-    if (st.grade !== 'e') return;
+    if (!C.routeKeys(st.grade).includes(route)) return;
     const progress = st.course;
     const key = review ? 'review-' + route : station.id;
     const day = today();
@@ -640,6 +655,7 @@
     }
     if (station) progress.last[route] = station.id;
     if (route === 'his') progress.timeline = true;
+    if (route === 'j-his') progress.juniorTimeline = true;
     const subject = courseOf(route);
     run = {
       course: { route, station, session, key, review }, s: subject.s,
@@ -677,13 +693,13 @@
     main.innerHTML = `${header(subject.s, `${subject.icon} ${subject.name}`, 'home', '', '', true)}
       <div class="course-quiz">
         <div class="course-progress">
-          <div><strong>${esc(review ? '復習' : station.title)}</strong><span>${run.i + 1} / ${count}</span></div>
+          <div><strong>${esc(review ? '復習' : courseOf(route).grade === 'j' ? station.unit.title : station.title)}</strong><span>${run.i + 1} / ${count}</span></div>
           <div class="footpath" aria-hidden="true" style="--spots:${count + 1}">
             ${Array.from({ length: count + 1 }, (_, k) => `<i class="${k <= run.i ? 'on' : ''}" style="--spot:${k + 1}"></i>`).join('')}
             <div class="walker" style="--spot:${run.i + 1}">${img('avatar_plain')}</div>
           </div>
         </div>
-        ${intro ? `<details class="course-intro-tip" ${route === 'his' ? 'open' : ''}><summary>駅の案内</summary><p>${esc(intro)}</p></details>` : ''}
+        ${intro ? `<details class="course-intro-tip" ${(route === 'his' || route === 'j-his') ? 'open' : ''}><summary>駅の案内</summary><p>${esc(intro)}</p></details>` : ''}
         <div class="course-question">${tip}${illustration}<h2 id="qtext" tabindex="-1">${esc(q.q)}</h2></div>
         ${q.diagram ? D.markup(q.diagram, run.position, esc) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
         <div id="fb" class="course-feedback" aria-live="polite"></div>
@@ -866,8 +882,10 @@
         st.course.completed[station.id] ||= day;
         if (r.ok >= Math.ceil(r.items.length * .75)) {
           st.course.passed[station.id] = true;
-          if (station.id === 'heian-kamakura-2') {
-            const outfit = Avatar.passed(st.avatar, 'heian2');
+          const heianUnit = station.id === 'heian-kamakura-2' ? 'heian2'
+            : station.unit.id === 'junior-court-culture' && station.unit.stations.every((entry) => st.course.passed[entry.id]) ? 'j-kodai2' : '';
+          if (heianUnit) {
+            const outfit = Avatar.passed(st.avatar, heianUnit);
             if (outfit) r.outfitsEarned.push(outfit);
           }
         }
@@ -913,11 +931,12 @@
     const rows = G().map((g) => `<div class="unit" style="min-height:48px"><span class="nm">${g.name}<small>${g.units.map((u) => `${u.name} ${starsOf(u)}★`).join('・')}</small></span>${starHtml(groupStars(g))}</div>`).join('');
     main.innerHTML = `${header('soc', '📊 きろく', 'home')}
       <div class="paper" style="margin:16px 18px"><div class="metrics"><div><b>★ ${st.stars}</b><small>集めた星</small></div><div><b>${stageLabel('sci')}</b><small>理科</small></div><div><b>${stageLabel('soc')}</b><small>社会ステップ</small></div></div></div>
-      ${st.grade === 'e' ? `<div class="sec">単元のたび</div><div class="course-records">${Object.entries(C.subjects).map(([key, subject]) => {
+      <div class="sec">単元のたび</div><div class="course-records">${C.routeKeys(st.grade).map((key) => {
+        const subject = courseOf(key);
         const count = C.routes[key].filter((station) => st.course.completed[station.id]).length;
         const mastered = Object.entries(st.course.knowledge).filter(([id, item]) => item.mastered && C.belongs(id, key)).length;
         return `<button class="unit" data-course="${key}"><span class="nm">${subject.name}<small>${count} / ${C.routes[key].length}駅 到着　・　身についた ${mastered}問</small></span><span>›</span></button>`;
-      }).join('')}</div>` : ''}
+      }).join('')}</div>
       <div class="sec">社会 時代べつ</div><div class="list" style="gap:8px">${rows}</div>
       <div class="acts"><button class="link" data-reset>進度をリセット</button></div>`;
   }
@@ -1096,7 +1115,7 @@
     dialog.innerHTML = `<h2>設定</h2>
       ${row('vibe', '振動で知らせる', navigator.vibrate ? '' : '<br><small>この端末では使えません</small>')}
       ${row('sound', '効果音')}
-      ${st.grade === 'e' ? row('motion', '埴輪が一歩進む演出') : ''}
+      ${row('motion', '埴輪が一歩進む演出')}
       ${row('bgm', 'BGM（やさしい音楽）')}
       ${row('speak', '問題を読み上げる', tts ? '' : '<br><small>この端末では使えません</small>')}
       <p style="font-size:13px;color:var(--ink2)">声で答えるときは、問題画面の「🎤 声で答える」を押したときだけマイクを使います。</p>
@@ -1203,7 +1222,7 @@
     if (d.group) return go('units', d.group);
     if (d.unit) return startUnit(d.unit);
     if (t.hasAttribute('data-weak')) return startWeak();
-    if (t.hasAttribute('data-review')) return t.disabled ? undefined : st.grade === 'e' ? go('course-reviews') : startReview();
+    if (t.hasAttribute('data-review')) return t.disabled ? undefined : go('course-reviews');
     if (d.pick !== undefined) return pick(+d.pick);
     if (t.hasAttribute('data-next')) return next();
     if (t.hasAttribute('data-retry')) return retry();

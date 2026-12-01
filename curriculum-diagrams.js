@@ -41,6 +41,16 @@
   }
   const diagrams = {
     organs: organ,
+    'cloud-formation': rows('空気が上昇してから雲ができるまでの順番を、上から入れる表。', [
+      ['expands', '① 上昇した空気', '膨張する'],
+      ['cools', '② そのつぎ', '冷える'],
+      ['condenses', '③ さいご', '水滴になる']
+    ]),
+    'meiji-events': rows('明治時代の出来事を古い順に、上から入れる表。', [
+      ['prefectures', '① もっとも古い', '廃藩置県'],
+      ['tax', '② そのあと', '地租改正'],
+      ['diet', '③ もっとも新しい', '帝国議会']
+    ]),
     'unification-order': rows('上から、活やくした順に三人の人物名を入れる表。', [
       ['nobunaga', '1人目', '織田信長'],
       ['hideyoshi', '2人目', '豊臣秀吉'],

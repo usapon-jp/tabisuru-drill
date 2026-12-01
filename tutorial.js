@@ -1,7 +1,7 @@
 // 表紙の実際のボタンを囲んで案内する。
 (() => {
   const learningSteps = [
-    ['[data-start="sci"], [data-course="sci"]', '理科からたんけん', '身近なふしぎを、ドリルでといてみよう。'],
+    ['[data-course="sci"], [data-course="j-sci"]', '理科からたんけん', '身近なふしぎを、ドリルでといてみよう。'],
     ['[data-go="soc"]', '社会へ出かけよう', '歴史の時代をえらんだり、地理や公民をといたりできるよ。'],
     ['.mini', 'きろくと復習', '集めた星を見たり、まちがえた問題をとき直したりできるよ。'],
     ['.journey-links', 'たびの手帳', '毎日シールがもらえるよ。クエストやトロフィーものぞいてね。']
@@ -85,7 +85,7 @@
       if (resume instanceof HTMLElement && resume.isConnected && resume !== document.body) resume.focus();
       else {
         window.scrollTo(0, 0);
-        document.querySelector('[data-start="sci"], [data-course="sci"]').focus({ preventScroll: true });
+        document.querySelector('[data-course="sci"], [data-course="j-sci"]').focus({ preventScroll: true });
       }
       onClose();
     }, { once: true });

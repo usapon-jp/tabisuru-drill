@@ -602,3 +602,7 @@ body:has(.cover-tour[open]) .cover-spark{animation-play-state:paused}
 .background-picker .acts{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;gap:8px}
 dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 8px;min-height:44px;font-size:14px}
 .background-picker .go:disabled{opacity:.55}
+
+.course-year{margin:18px 0 6px;padding-inline:6px;font-size:1rem;color:#5f492f}
+.course-years{justify-content:flex-start;gap:8px}
+.course-years a{padding-inline:13px;border-radius:20px;background:#eee7be}

@@ -47,7 +47,7 @@
     const days = Object.entries(profile.journey);
     const total = (id) => days.reduce((sum, [, day]) => sum + day[id], 0);
     const legacyHistory = Object.values(profile.unit).filter((unit) => unit?.pass).length;
-    const courseHistory = profile.grade === 'e' ? window.PD_CURRICULUM?.historyUnitsPassed(profile.course) || 0 : 0;
+    const courseHistory = window.PD_CURRICULUM?.historyUnitsPassed(profile.course, profile.grade) || 0;
     return [
       ['🥾', 'たびの一歩', 'ドリルを1回さいごまで', total('rounds'), 1, 'first-round'],
       ['🔍', '理科のたんけん家', '理科を3回さいごまで', total('science'), 3, 'science'],

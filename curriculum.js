@@ -1,4 +1,4 @@
-// 小学生の学習ルート。既存の問題バンクとプロフィール形式を共用する。
+// 小学生・中学生の学習ルート。既存の問題バンクとプロフィール形式を共用する。
 (() => {
   const source = window.PD_CURRICULUM_SOURCE;
   const legacy = Object.fromEntries(window.PD_QUESTIONS.map((q) => [q.id, q]));
@@ -9,7 +9,11 @@
     his: { name: '歴史', icon: '📖', s: 'soc' },
     geo: { name: '地理・公民', icon: '🗺', s: 'soc' },
     math: { name: '算数', icon: '📐', s: 'math' },
-    lang: { name: '国語', icon: '✏️', s: 'lang' }
+    lang: { name: '国語', icon: '✏️', s: 'lang' },
+    'j-sci': { name: '理科', icon: '🔎', s: 'sci', grade: 'j' },
+    'j-geo': { name: '地理', icon: '🗺', s: 'soc', grade: 'j' },
+    'j-his': { name: '歴史', icon: '📖', s: 'soc', grade: 'j' },
+    'j-civ': { name: '公民', icon: '🏛', s: 'soc', grade: 'j' }
   };
   Object.assign(window.PD_SUBJECTS, { math: subjects.math, lang: subjects.lang });
   const routes = Object.fromEntries(Object.keys(subjects).map((key) => [key, []]));
@@ -30,7 +34,7 @@
     return key;
   }
   function alternate(base, q, c, e, opts = {}) {
-    const id = extra(base.replace(/^course-/, '') + '-again', bank[base].s, q, c, e, { era: bank[base].era, concept: base, ...opts });
+    const id = extra(base.replace(/^course-/, '') + '-again', bank[base].s, q, c, e, { era: bank[base].era, g: bank[base].g, concept: base, ...opts });
     variants[base] = id;
   }
   const hint = (id, value) => { bank[id] = { ...bank[id], hint: value }; };
@@ -636,6 +640,29 @@
     literature: ['行動を手がかりにする', '物語の理由を読む'],
     exposition: ['結果と結論を分ける', '筆者の考えを読む']
   };
+  const juniorQuestionRoutes = new Map([['j-soc-2-13', 'j-geo']]);
+  const scienceYears = ['中1', '中2', '中3'];
+  const questionRounds = (items) => {
+    const count = Math.ceil(items.length / 4);
+    const size = Math.ceil(items.length / count);
+    return Array.from({ length: count }, (_, i) => items.slice(i * size, (i + 1) * size));
+  };
+  for (const [route, records] of Object.entries(window.PD_JUNIOR_COURSE)) {
+    for (const [slug, labelledTitle, intro, existing, primary, followup, ...other] of records) {
+      const [, prefix, title] = labelledTitle.match(/^(中[123])｜(.+)$/) || [null, '', labelledTitle];
+      const id = 'junior-' + slug;
+      const makeQuestion = ([q, a, wrong1, wrong2, e, hintText, diagram], n) => extra(id + '-q' + n, subjects[route].s, q, diagram ? [] : [a, wrong1, wrong2], e, { g: 'j', diagram, hint: hintText || '問題にある数値・条件・根拠を一つずつ確かめよう。' });
+      const mainQuestion = makeQuestion(primary, 1);
+      const [q, a, wrong1, wrong2, e] = followup;
+      alternate(mainQuestion, q, [a, wrong1, wrong2], e);
+      const items = [...existing.slice(0, 2), mainQuestion, ...existing.slice(2), ...other.map((entry, i) => makeQuestion(entry, i + 2))];
+      items.forEach((key) => juniorQuestionRoutes.set(key, route));
+      const group = add(route, id, title, items, intro);
+      group.year = scienceYears.indexOf(prefix) + 1;
+      const names = ['基礎と考え方', '用語とつながり', '資料と応用', '別の例で確認'];
+      priority[id] = questionRounds(items).map((set, i) => [items.length <= 4 ? title : names[i], set]);
+    }
+  }
   const units = {};
   for (const [route, groups] of Object.entries(routes)) {
     units[route] = groups.slice();
@@ -675,7 +702,7 @@
   const allRoutes = Object.keys(routes);
   const clean = (saved) => {
     const value = saved && typeof saved === 'object' ? saved : {};
-    const result = { timeline: value.timeline === true, last: {}, completed: {}, passed: {}, knowledge: {}, active: {} };
+    const result = { timeline: value.timeline === true, juniorTimeline: value.juniorTimeline === true, last: {}, completed: {}, passed: {}, knowledge: {}, active: {} };
     for (const route of allRoutes) {
       if (stations[value.last?.[route]]?.route === route) result.last[route] = value.last[route];
     }
@@ -697,7 +724,7 @@
       const station = Object.hasOwn(stations, k) ? stations[k] : null;
       const route = station?.route || allRoutes.find((key) => k === `review-${key}`);
       if (!route || !Array.isArray(run?.items) || !run.items.length || run.items.length > 7) continue;
-      if (!run.items.every((id) => known(id) && bank[id].s === subjects[route].s)) continue;
+      if (!run.items.every((id) => known(id) && bank[id].s === subjects[route].s && (bank[id].g || 'e') === (subjects[route].grade || 'e'))) continue;
       if (station && (!station.items.every((id) => run.items.includes(id)) || run.items.length > station.items.length + 1)) continue;
       const answers = Array.isArray(run.answers) ? run.answers.slice(0, run.items.length).filter((a) => typeof a?.ok === 'boolean').map((a) => ({
         ok: a.ok, mastered: a.mastered === true
@@ -719,7 +746,9 @@
 
   const belongs = (id, route) => {
     const q = bank[id];
-    if (!q || q.g === 'j') return false;
+    if (!q) return false;
+    if (q.g === 'j') return juniorQuestionRoutes.get(q.concept || id) === route;
+    if (subjects[route].grade === 'j') return false;
     if (q.s !== 'soc') return q.s === route;
     const history = q.era || q.f === 'his' || (q.unit >= 8 && q.unit <= 20) ||
       routes.his.some((station) => station.items.includes(q.concept || id));
@@ -772,7 +801,15 @@
     };
     return mastered;
   }
-  const historyUnitsPassed = (progress) => units.his.filter((unit) => unit.stations.every((station) => progress?.passed?.[station.id])).length;
+  const historyUnitsPassed = (progress, grade) => units[grade === 'j' ? 'j-his' : 'his'].filter((unit) => unit.stations.every((station) => progress?.passed?.[station.id])).length;
 
-  window.PD_CURRICULUM = { bank, subjects, routes, stations, units, sourceUnits, timeline, clean, nextStation, prepare, reviewItems, reviewQuestion, learn, belongs, questionHint, historyUnitsPassed };
+  const juniorTimeline = [
+    ['古代', '世界の古代文明。東アジアとの交流の中で日本の国家と制度が形づくられる。'],
+    ['中世', '武家政権が成立。農村や商業が発達し、東アジアとの交流が続く。'],
+    ['近世', '全国統一と江戸幕府。諸地域を結ぶ流通と都市の文化が発達する。'],
+    ['近代', '開国と明治維新。近代国家と産業が発展し、二つの世界大戦へ。'],
+    ['現代', '戦後改革、国際社会への復帰。冷戦とその終結を経て現代の課題へ。']
+  ];
+  const routeKeys = (grade) => Object.keys(subjects).filter((key) => (subjects[key].grade || 'e') === grade);
+  window.PD_CURRICULUM = { bank, subjects, routeKeys, juniorTimeline, routes, stations, units, sourceUnits, timeline, clean, nextStation, prepare, reviewItems, reviewQuestion, learn, belongs, questionHint, historyUnitsPassed };
 })();
