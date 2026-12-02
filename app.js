@@ -221,7 +221,7 @@
     if (!playViews.has(name)) run = null;
     if (name === 'journey' && view !== 'journey') journeyDay = '';
     D.cancelDrag(); stopSpeak(); stopListen(); view = name; viewArg = arg; main.classList.toggle('course-playing', name === 'course-quiz'); window.scrollTo(0, 0);
-    ({ home, soc, units, quiz, feedback, result, records, setup, journey, course, 'soc-old': socLegacy, 'course-reviews': courseReviews, 'course-quiz': courseQuiz, 'course-result': courseResult })[name](arg);
+    ({ home, soc, units, quiz, feedback, result, records, setup, journey, course, exam: examHome, 'soc-old': socLegacy, 'course-reviews': courseReviews, 'course-quiz': courseQuiz, 'course-result': courseResult })[name](arg);
     trackStudy();
     if (name === 'home' && st.tourPending) openTutorial();
   }
@@ -319,7 +319,8 @@
           <button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev" aria-hidden="true">›</span></button>
         </div>
         ${st.grade === 'e' ? `<button class="pill math" data-course="math"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">算数</span><span class="chev">›</span></button>
-        <button class="pill lang" data-course="lang"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語</span><span class="chev">›</span></button>` : `<button class="pill math" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">数学<small>じゅんび中</small></span></button>
+        <button class="pill lang" data-course="lang"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語</span><span class="chev">›</span></button>
+        <button class="pill exam" data-go="exam"><span class="ic course-cover-icon" aria-hidden="true">🎯</span><span class="tx">受験対策<small>算数・社会</small></span><span class="chev">›</span></button>` : `<button class="pill math" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">数学<small>じゅんび中</small></span></button>
         <button class="pill lang" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語<small>じゅんび中</small></span></button>`}
       </div>
       <div class="mini">
@@ -496,7 +497,7 @@
     const q = run.items[run.i];
     const options = q.diagram
       ? D.diagrams[q.diagram].label + '。札は、' + D.diagrams[q.diagram].tiles.map(([, label]) => label).join('、') + '。'
-      : run.order.map((o, k) => `${k + 1}番、${q.c[o]}。`).join('');
+      : q.num ? '' : run.order.map((o, k) => `${k + 1}番、${q.c[o]}。`).join('');
     speak(q.q + '。' + options);
   }
 
@@ -590,10 +591,11 @@
 
   // ---- 単元と駅 ----
   const courseOf = (route) => C.subjects[route];
-  const routeBack = (route) => courseOf(route).s === 'soc' ? 'soc' : 'home';
+  const routeBack = (route) => courseOf(route).exam ? 'exam' : courseOf(route).s === 'soc' ? 'soc' : 'home';
   const timelineHtml = (junior) => `<ol class="history-timeline">${(junior ? C.juniorTimeline : C.timeline).map(([era, line]) => `<li><b>${era}</b><span>${line}</span></li>`).join('')}</ol>`;
   const stationButton = (station, next) => {
     const state = st.course.active[station.id] && !st.course.active[station.id].finalized ? 'とちゅう'
+      : station.route.startsWith('exam-') ? (st.course.passed[station.id] ? '到着' : st.course.completed[station.id] ? 'もう一度' : station === next ? 'つぎの駅' : '')
       : st.course.completed[station.id] ? '到着' : station === next ? 'つぎの駅' : '';
     return `<li><button class="station-stop" data-station="${station.id}" ${station === next ? 'aria-current="step"' : ''}><span class="station-dot" aria-hidden="true">${state === '到着' ? '✓' : '●'}</span><span>${esc(station.title)}</span>${state ? `<small>${state}</small>` : ''}</button></li>`;
   };
@@ -606,6 +608,14 @@
         return `<button class="row hi" data-course="${route}" ${n || pending ? '' : 'disabled'}><span class="ic" aria-hidden="true">${subject.icon}</span><span class="nm">${subject.name}<small>${pending ? 'とちゅうの復習' : `${n}問`}</small></span><span class="chev">›</span></button>`;
       }).join('')}</div>`;
   }
+  function examHome() {
+    main.innerHTML = `${header('math', '🎯 受験対策', 'home', '', '', true)}
+      <div class="list course-social"><p class="exam-note">せまい「駅」に分けて、まちがえたところは新しい数字で何度でも練習できます。合格（4問中3問）で次へ進みます。</p>${['exam-math', 'exam-soc'].map((route) => {
+        const subject = courseOf(route), list = C.routes[route];
+        const passed = list.filter((station) => st.course.passed[station.id]).length;
+        return `<button class="row hi" data-course="${route}"><span class="ic" aria-hidden="true">${subject.icon}</span><span class="nm">${subject.name}<small>${passed} / ${list.length}駅 できた</small></span><span class="chev">›</span></button>`;
+      }).join('')}</div>`;
+  }
   function course(route) {
     const subject = courseOf(route);
     const junior = subject.grade === 'j';
@@ -616,7 +626,7 @@
     const due = reviewIds.length;
     const activeReview = st.course.active['review-' + route];
     const groups = C.units[route].map((unit, i, all) => {
-      const count = unit.stations.filter((station) => st.course.completed[station.id]).length;
+      const count = unit.stations.filter((station) => (subject.exam ? st.course.passed : st.course.completed)[station.id]).length;
       const label = unit.unitNames.length > 1 ? unit.unitNames.join('・') : '';
       const yearHeading = unit.year && all[i - 1]?.year !== unit.year
         ? `<h2 id="course-year-${unit.year}" class="course-year" tabindex="-1">中学${unit.year}年</h2>` : '';
@@ -693,6 +703,36 @@
     lang: '答えの前後にある言葉を、もう一度つないで読もう。'
   }[q.s];
   const courseChoices = (q) => run.order.map((o, k) => `<button class="ch c${k}" data-pick="${k}"><b>${k + 1}</b><span>${esc(q.c[o])}</span></button>`).join('');
+  const numText = (q, value) => value ? `${value}${q.u || ''}` : '□';
+  const numPad = (q) => `<div class="num-entry" data-num-entry>
+      <div class="num-display" id="numval" aria-live="polite"><span>□</span></div>
+      <div class="num-pad" role="group" aria-label="数字キー">${['7', '8', '9', '4', '5', '6', '1', '2', '3', q.frac ? '/' : '.', '0', '⌫'].map((k) => `<button class="num-key" data-num="${k}" aria-label="${k === '⌫' ? '1つ消す' : k === '/' ? '分数の線' : k === '.' ? '小数点' : k}">${k}</button>`).join('')}</div></div>`;
+  function numInput(key) {
+    if (view !== 'course-quiz' || run.locked || !run.items[run.i].num) return;
+    if (key === '⌫') run.num = run.num.slice(0, -1);
+    else if (run.num.length < 9 && !(key === '.' && run.num.includes('.')) && !(key === '/' && (run.num.includes('/') || !run.num))) run.num += key;
+    $('#numval').innerHTML = `<span>${esc(run.num || '□')}</span>`;
+    $('[data-course-submit]').disabled = !run.num || run.num.endsWith('/') || run.num.endsWith('.');
+  }
+  const numValue = (text) => {
+    if (text.includes('/')) { const [a, b] = text.split('/').map(Number); return b ? { v: a / b, a, b } : null; }
+    const v = Number(text);
+    return Number.isFinite(v) ? { v } : null;
+  };
+  function numCorrect(q, text) {
+    const got = numValue(text), want = numValue(q.ans);
+    if (!got || !want || Math.abs(got.v - want.v) > 1e-9) return false;
+    if (got.b) { const g = (x, y) => (y ? g(y, x % y) : x); if (g(got.a, got.b) !== 1) return false; }
+    return true;
+  }
+  function submitNum() {
+    if (view !== 'course-quiz' || run.locked) return;
+    const q = run.items[run.i];
+    if (!q.num || !run.num) return;
+    run.chosenText = run.num;
+    $('#numval').classList.add(numCorrect(q, run.num) ? 'is-right' : 'is-wrong');
+    return courseAnswer(numCorrect(q, run.num));
+  }
   function courseQuiz() {
     const q = run.items[run.i];
     const { route, station, review } = run.course;
@@ -700,12 +740,14 @@
     run.locked = false;
     run.retry = false;
     run.revealPending = false;
-    run.order = q.diagram ? [] : shuffle([0, 1, 2]);
+    run.order = q.diagram || q.num ? [] : shuffle([0, 1, 2]);
+    run.num = '';
+    run.chosenText = '';
     run.position = q.diagram ? { order: shuffle(D.diagrams[q.diagram].tiles.map(([id]) => id)), placed: {}, fixed: [], wrong: [], selected: '' } : null;
     const count = run.items.length;
     const intro = !review && run.i === 0 ? station.intro : '';
     const illustration = q.img ? `<img class="course-q-image" src="${esc(q.img)}" alt="${esc(q.imgAlt || '')}">` : (D.hints[q.figure] || '');
-    const tip = q.concept || (!review && !station.items.includes(q.id)) ? '<span class="recall-chip">思い出そう</span>' : '';
+    const tip = !q.exam && (q.concept || (!review && !station.items.includes(q.id))) ? '<span class="recall-chip">思い出そう</span>' : '';
     main.innerHTML = `${header(subject.s, `${subject.icon} ${subject.name}`, 'home', '', '', true)}
       <div class="course-quiz">
         <div class="course-progress">
@@ -717,13 +759,13 @@
         </div>
         ${intro ? `<details class="course-intro-tip" ${(route === 'his' || route === 'j-his') ? 'open' : ''}><summary>駅の案内</summary><p>${esc(intro)}</p></details>` : ''}
         <div class="course-question">${tip}${illustration}<h2 id="qtext" tabindex="-1">${esc(q.q)}</h2></div>
-        ${q.diagram ? D.markup(q.diagram, run.position, esc) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
+        ${q.diagram ? D.markup(q.diagram, run.position, esc) : q.num ? numPad(q) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
         <div id="fb" class="course-feedback" aria-live="polite"></div>
-        <div class="course-tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${!q.diagram && SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}<button class="link" data-course-exit>ここで中断</button></div>
+        <div class="course-tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${!q.diagram && !q.num && SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}<button class="link" data-course-exit>ここで中断</button></div>
       </div>
       <div class="course-actions"><button class="tool course-retry" data-course-retry hidden>もう一度</button>
-        <button class="go" data-course-submit ${q.diagram ? 'disabled' : 'hidden'}>答え合わせ</button>
-        <button class="go" data-course-next ${q.diagram ? 'hidden' : 'disabled'}>次へ</button></div>`;
+        <button class="go" data-course-submit ${q.diagram || q.num ? 'disabled' : 'hidden'}>答え合わせ</button>
+        <button class="go" data-course-next ${q.diagram || q.num ? 'hidden' : 'disabled'}>次へ</button></div>`;
     if (q.diagram) updatePlacement();
     $('#qtext').focus({ preventScroll: true });
     if (st.settings.speak) readQuestion();
@@ -828,7 +870,7 @@
     next.textContent = run.revealPending ? 'こたえを見る' : '次へ';
     next.hidden = false;
     next.disabled = false;
-    for (const button of main.querySelectorAll('[data-pick]')) button.disabled = true;
+    for (const button of main.querySelectorAll('[data-pick], [data-num]')) button.disabled = true;
     if (!ok && run.retry) return showCourseSolution();
     if (st.settings.speak) speak(result + '。' + (!ok ? courseHint(q) : ''));
     focusCourseNext();
@@ -851,6 +893,11 @@
       run.position.wrong = [];
       updatePlacement();
       answer = '図に正しい配置を出したよ。';
+    } else if (q.num) {
+      $('#numval').innerHTML = `<span>${esc(q.ans)}${esc(q.u || '')}</span>`;
+      $('#numval').classList.remove('is-wrong');
+      $('#numval').classList.add('is-right');
+      answer = `${run.chosenText ? `あなたの答え「${run.chosenText}」はまちがい。` : ''}正解は「${q.ans}」です。`;
     } else {
       const correct = main.querySelectorAll('[data-pick]')[run.order.indexOf(q.a)];
       correct.classList.add('is-solution');
@@ -878,6 +925,14 @@
       run.position.wrong.forEach((slot) => delete run.position.placed[slot]);
       updatePlacement('正解の札はそのままです。まちがえた枠に置き直そう。');
       $('[data-tile]:not(:disabled)').focus({ preventScroll: true });
+    } else if (run.items[run.i].num) {
+      run.num = '';
+      next.hidden = true;
+      $('[data-course-submit]').hidden = false;
+      $('[data-course-submit]').disabled = true;
+      $('#numval').className = 'num-display';
+      $('#numval').innerHTML = '<span>□</span>';
+      for (const button of main.querySelectorAll('[data-num]')) button.disabled = false;
     } else {
       for (const button of main.querySelectorAll('[data-pick]')) {
         button.disabled = false;
@@ -896,6 +951,7 @@
       delete st.course.active[key];
       if (station) {
         st.course.completed[station.id] ||= day;
+        if (C.subjects[route].exam) st.course.tries[station.id] = (st.course.tries[station.id] || 0) + 1;
         if (r.ok >= Math.ceil(r.items.length * .75)) {
           st.course.passed[station.id] = true;
           const heianUnit = station.id === 'heian-kamakura-2' ? 'heian2'
@@ -1219,7 +1275,8 @@
       return go(run.i >= run.items.length ? 'course-result' : 'course-quiz');
     }
     if ('courseRetry' in d && run?.course && run.locked) return retryCourse();
-    if ('courseSubmit' in d) return submitPlacement();
+    if ('num' in d) return numInput(d.num);
+    if ('courseSubmit' in d) return run?.items?.[run.i]?.num ? submitNum() : submitPlacement();
     if (d.courseMore || 'courseExit' in d) return leaveCourse(d.courseMore);
     if (d.tile && run?.position && !run.locked) {
       run.position.selected = run.position.selected === d.tile ? '' : d.tile;

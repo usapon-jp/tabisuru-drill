@@ -13,7 +13,9 @@
     'j-sci': { name: '理科', icon: '🔎', s: 'sci', grade: 'j' },
     'j-geo': { name: '地理', icon: '🗺', s: 'soc', grade: 'j' },
     'j-his': { name: '歴史', icon: '📖', s: 'soc', grade: 'j' },
-    'j-civ': { name: '公民', icon: '🏛', s: 'soc', grade: 'j' }
+    'j-civ': { name: '公民', icon: '🏛', s: 'soc', grade: 'j' },
+    'exam-math': { name: '受験 算数', icon: '🎯', s: 'math', exam: true },
+    'exam-soc': { name: '受験 社会', icon: '🎯', s: 'soc', exam: true }
   };
   Object.assign(window.PD_SUBJECTS, { math: subjects.math, lang: subjects.lang });
   const routes = Object.fromEntries(Object.keys(subjects).map((key) => [key, []]));
@@ -663,6 +665,39 @@
       priority[id] = questionRounds(items).map((set, i) => [items.length <= 4 ? title : names[i], set]);
     }
   }
+  // 受験対策：細かい駅に分け、同じ駅を新しい数字・別の聞き方で何度でも練習できる。
+  const exam = window.PD_EXAM;
+  for (const [route, spec] of Object.entries(exam.routes)) {
+    spec.units.forEach(({ slug, title, intro, stations: parts }) => {
+      const groupItems = [];
+      const stationItems = parts.map(([stationTitle, source], si) => {
+        const base = [];
+        for (let k = 0; k < exam.variants; k++) {
+          let defs;
+          if (spec.generated) defs = source(exam.rng(`${slug}-${si}-${k}`), k);
+          else defs = k === 0 ? source : source.map((d) => d.alt ? { q: d.alt[0], c: [d.alt[1], d.alt[2], d.alt[3]], e: d.alt[4], h: d.h } : null);
+          if (!defs.every(Boolean) && k > 0) defs = defs.filter(Boolean);
+          defs.forEach((d, n) => {
+            const id = `course-exam-${slug}-${si + 1}-${n + 1}${k ? '-v' + k : ''}`;
+            const opts = { exam: route, hint: d.h || '', ...(d.n !== undefined ? { num: true, ans: d.n } : {}), ...(d.frac ? { frac: true } : {}) };
+            const q = { id, s: spec.s, q: d.q, c: d.n !== undefined ? [] : d.c, a: 0, e: d.e, ...opts };
+            if (k === 0) { bank[id] = q; base.push(id); }
+            else {
+              const baseId = base[n];
+              if (!baseId) return;
+              bank[id] = { ...q, concept: baseId };
+              (bank[baseId].alts ||= []).push(id);
+              if (!variants[baseId]) variants[baseId] = id;
+            }
+          });
+        }
+        groupItems.push(...base);
+        return [stationTitle, base];
+      });
+      add(route, `exam-${slug}`, title, groupItems, intro);
+      priority[`exam-${slug}`] = stationItems;
+    });
+  }
   const units = {};
   for (const [route, groups] of Object.entries(routes)) {
     units[route] = groups.slice();
@@ -702,7 +737,8 @@
   const allRoutes = Object.keys(routes);
   const clean = (saved) => {
     const value = saved && typeof saved === 'object' ? saved : {};
-    const result = { timeline: value.timeline === true, juniorTimeline: value.juniorTimeline === true, last: {}, completed: {}, passed: {}, knowledge: {}, active: {} };
+    const result = { timeline: value.timeline === true, juniorTimeline: value.juniorTimeline === true, last: {}, completed: {}, passed: {}, knowledge: {}, active: {}, tries: {} };
+    for (const [k, n] of Object.entries(value.tries || {})) if (Object.hasOwn(stations, k) && Number.isSafeInteger(n) && n > 0) result.tries[k] = Math.min(n, 999);
     for (const route of allRoutes) {
       if (stations[value.last?.[route]]?.route === route) result.last[route] = value.last[route];
     }
@@ -725,7 +761,7 @@
       const route = station?.route || allRoutes.find((key) => k === `review-${key}`);
       if (!route || !Array.isArray(run?.items) || !run.items.length || run.items.length > 7) continue;
       if (!run.items.every((id) => known(id) && bank[id].s === subjects[route].s && (bank[id].g || 'e') === (subjects[route].grade || 'e'))) continue;
-      if (station && (!station.items.every((id) => run.items.includes(id)) || run.items.length > station.items.length + 1)) continue;
+      if (station && (!station.items.every((id) => run.items.some((x) => (bank[x].concept || x) === id)) || run.items.length > station.items.length + 1)) continue;
       const answers = Array.isArray(run.answers) ? run.answers.slice(0, run.items.length).filter((a) => typeof a?.ok === 'boolean').map((a) => ({
         ok: a.ok, mastered: a.mastered === true
       })) : [];
@@ -741,12 +777,14 @@
     if (!after && last && progress.active[last] && !progress.active[last].finalized) return stations[last];
     const index = list.findIndex((station) => station.id === last);
     const ordered = [...list.slice(index + 1), ...list.slice(0, index + 1)];
-    return ordered.find((station) => !progress.completed[station.id]);
+    const finished = subjects[route].exam ? progress.passed : progress.completed;
+    return ordered.find((station) => !finished[station.id]);
   }
 
   const belongs = (id, route) => {
     const q = bank[id];
     if (!q) return false;
+    if (q.exam || subjects[route].exam) return q.exam === route;
     if (q.g === 'j') return juniorQuestionRoutes.get(q.concept || id) === route;
     if (subjects[route].grade === 'j') return false;
     if (q.s !== 'soc') return q.s === route;
@@ -767,7 +805,11 @@
   }
   function prepare(progress, station, today) {
     if (progress.active[station.id] && !progress.active[station.id].finalized) return progress.active[station.id];
-    const items = [...station.items];
+    const tries = progress.tries?.[station.id] || 0;
+    const items = station.items.map((id) => {
+      const alts = bank[id].alts;
+      return subjects[station.route].exam && alts ? [id, ...alts][tries % (alts.length + 1)] : id;
+    });
     const index = routes[station.route].indexOf(station);
     if (index > 0) {
       const due = availableReview(progress, station.route, today, items);
