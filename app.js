@@ -319,7 +319,8 @@
           <button class="pill soc" data-go="soc"><span class="ic">${img('ic_soc')}</span><span class="tx">社会<small>歴史・地理・公民</small></span><span class="chev" aria-hidden="true">›</span></button>
         </div>
         ${st.grade === 'e' ? `<button class="pill math" data-course="math"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">算数</span><span class="chev">›</span></button>
-        <button class="pill lang" data-course="lang"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語</span><span class="chev">›</span></button>` : ''}
+        <button class="pill lang" data-course="lang"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語</span><span class="chev">›</span></button>` : `<button class="pill math" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">数学<small>じゅんび中</small></span></button>
+        <button class="pill lang" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語<small>じゅんび中</small></span></button>`}
       </div>
       <div class="mini">
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
@@ -501,7 +502,10 @@
 
   function pick(k) {
     if (view === 'course-quiz' && run && !run.locked && Number.isInteger(run.order[k])) {
-      $('[data-pick="' + k + '"]').classList.add('is-chosen');
+      const chosenButton = $('[data-pick="' + k + '"]');
+      chosenButton.classList.add('is-chosen');
+      run.chosenText = run.items[run.i].c[run.order[k]];
+      if (run.order[k] !== run.items[run.i].a) chosenButton.classList.add('is-wrong');
       return courseAnswer(run.order[k] === run.items[run.i].a);
     }
     if (!run || run.locked || view !== 'quiz') return;
@@ -518,7 +522,7 @@
       } else { run.wrong.push(q.id); if (!st.review.includes(q.id)) st.review.push(q.id); }
     }
     if (!run.retry || outfit) save();
-    run.last = { q, ok, retried: run.retry };
+    run.last = { q, ok, retried: run.retry, chosen: q.c[chosen] };
     go('feedback');
   }
 
@@ -530,7 +534,7 @@
     main.innerHTML = `<div class="fb" style="padding-top:18px">
       ${img(ok ? 'ok_ribbon' : 'ng_ribbon', 'rib', ok ? 'せいかい' : 'ざんねん')}
       <div class="ch-img ${ok ? 'hop' : 'lie'}">${ok ? img('h_happy') + pieces : img('h_lie')}</div>
-      <div class="say">${ok ? '' : `<b>正解は ${esc(ans)} だよ。</b><br>`}${esc(q.e)}</div>
+      <div class="say">${ok ? '' : `<b>まちがい。あなたの答えは「${esc(run.last.chosen)}」。<br>正解は ${esc(ans)} だよ。</b><br>`}${esc(q.e)}</div>
       <div class="acts">${ok || retried ? '' : '<button class="go y" data-retry>↻ もう一度とく</button>'}<button class="go" data-next>${last ? '結果を見る' : 'つぎの問題へ'} ›</button></div>
       <div class="btm" aria-hidden="true"><div class="scene">${A.scene(q)}</div></div></div>`;
     if (st.settings.speak) speak((ok ? '正解。' : `不正解。正解は${ans}。`) + q.e);
@@ -813,7 +817,7 @@
     const answeredRun = run;
     await save();
     if (view !== 'course-quiz' || run !== answeredRun || reloadForConflict) return;
-    const result = mastered ? '身についた！' : ok ? 'せいかい！' : run.retry ? 'あと少し。こたえを見てみよう。' : 'ヒント';
+    const result = mastered ? '身についた！' : ok ? 'せいかい！' : run.retry ? 'まちがい。こたえを見てみよう。' : 'まちがい。ヒントを見て、もう一度！';
     const hint = !ok && !run.retry ? `<p>${esc(courseHint(q))}</p>` : '';
     const explain = ok ? `<details><summary>解説</summary><p>${esc(q.e)}</p></details>` : '';
     $('#fb').innerHTML = `<div class="course-reaction ${ok ? 'correct' : 'incorrect'}"><strong>${result}</strong>${hint}${explain}</div>`;
@@ -850,7 +854,7 @@
     } else {
       const correct = main.querySelectorAll('[data-pick]')[run.order.indexOf(q.a)];
       correct.classList.add('is-solution');
-      answer = `正解は「${q.c[q.a]}」です。`;
+      answer = `${run.chosenText ? `あなたの答え「${run.chosenText}」はまちがい。` : ''}正解は「${q.c[q.a]}」です。`;
     }
     $('#fb').innerHTML = `<div class="course-reaction solution"><strong>こたえ</strong><p>${esc(answer)}</p><div class="course-explanation">${esc(q.e)}</div></div>`;
     $('.course-retry').hidden = true;
@@ -877,7 +881,7 @@
     } else {
       for (const button of main.querySelectorAll('[data-pick]')) {
         button.disabled = false;
-        button.classList.remove('is-chosen');
+        button.classList.remove('is-chosen', 'is-wrong');
       }
       $('[data-pick]').focus({ preventScroll: true });
     }

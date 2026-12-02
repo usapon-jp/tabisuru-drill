@@ -147,7 +147,7 @@ img{display:block;max-width:100%}
   -webkit-mask-image:radial-gradient(ellipse 64% 68%,#000 57%,transparent);
   mask-image:radial-gradient(ellipse 64% 68%,#000 57%,transparent);
 }
-.quit{min-height:44px;font-size:13px;color:var(--ink2);text-decoration:underline dotted;padding:8px}
+.quit{min-height:44px;font-size:13px;color:#5b4228;font-weight:700;text-decoration:underline;padding:8px}
 /* せいかい／ざんねん */
 .fb{text-align:center;padding:6px 14px 0}
 .fb .rib{display:block;width:min(100%,380px);margin:0 auto}
@@ -181,7 +181,7 @@ dialog::backdrop{background:#5b433355}
 dialog h2{margin:0 0 8px}
 label{display:flex;align-items:center;justify-content:space-between;min-height:52px;border-bottom:2px dotted var(--shade)}
 input{width:24px;height:24px;accent-color:#c98a4a}
-.link{color:var(--ink2);text-decoration:underline dotted;padding:8px}
+.link{color:#5b4228;font-weight:700;text-decoration:underline dotted;padding:8px}
 .guide{padding:22px 22px 30px}.guide h2{font-size:18px;margin:18px 0 2px;font-weight:900}.guide p{margin:2px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fb .ch-img .p{display:none}}
 
@@ -611,3 +611,5 @@ dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 
 .streak-row .tool{margin-left:auto;min-height:36px;padding:2px 10px;font-size:12px}
 .streak-note{margin:0 4px 6px;font-size:11px;color:var(--ink2);line-height:1.5}
 .streak-used{color:#705125;font-weight:900}
+.course-choices .ch.is-wrong{background:#f6d3cb;border-color:#b3563f;outline:2px solid #b3563f;outline-offset:-4px;text-decoration:line-through;text-decoration-thickness:1px}
+.course-choices .ch.is-wrong::after{content:"✗ まちがい";flex:none;margin-left:auto;font-size:.75rem;color:#8c3a27}
