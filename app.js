@@ -142,13 +142,36 @@
     const k = kind === true ? 'ok' : kind === false ? 'ng' : kind, t = c.currentTime;
     (SFX[k] || []).forEach(([f, d, len]) => note(c, f, t + d, len, k === 'ng' ? 'triangle' : k === 'tick' ? 'sine' : 'triangle', k === 'tick' ? 0.07 : 0.17));
   };
-  // かんたんなBGM（オルゴール風。設定でオン）
-  let bgmTimer = null, bgmStep = 0;
-  const SCALE = [523, 587, 659, 784, 880, 1047, 880, 784, 659, 587];
+  // BGM：テンポ約120の軽いリズム（キック・ハイハット・ベース・メロディ）。設定でオン
+  let bgmTimer = null, bgmNext = 0, bgmStep = 0, noiseBuf = null;
+  const BGM_STEP = 0.25;
+  const CHORDS = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]];
+  const BASS = [130.8, 110, 87.3, 98];
+  const MEL_GATE = [1, 0, 1, 1, 0, 1, 1, 0], MEL_PICK = [2, 0, 1, 2, 0, 1, 2, 1];
+  const bgmKick = (c, t) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.2); };
+  const bgmHat = (c, t, vol) => {
+    noiseBuf = noiseBuf || (() => { const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.05), c.sampleRate), d = b.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; return b; })();
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 6500; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    src.connect(f).connect(g).connect(c.destination); src.start(t);
+  };
+  const bgmSchedule = (c, t, n) => {
+    const bar = Math.floor(n / 8) % 4, beat = n % 8, chord = CHORDS[bar];
+    if (beat === 0 || beat === 4) bgmKick(c, t);
+    bgmHat(c, t, beat % 2 ? 0.03 : 0.015);
+    if (beat === 0 || beat === 3 || beat === 4 || beat === 6) note(c, BASS[bar], t, 0.22, 'triangle', 0.07);
+    if (MEL_GATE[beat]) note(c, chord[MEL_PICK[beat]] * 2, t, 0.2, 'triangle', 0.04);
+    if (beat === 0) note(c, chord[0], t, 0.9, 'sine', 0.025);
+  };
   const bgmStart = () => {
     if (bgmTimer || !st.settings.bgm) return;
     const c = ctx(); if (!c) return;
-    bgmTimer = setInterval(() => { const cc = actx; if (!cc || document.hidden) return; const t = cc.currentTime; const f = SCALE[(bgmStep * 3 + (bgmStep >> 2)) % SCALE.length]; note(cc, f, t, 0.9, 'sine', 0.035); if (bgmStep % 4 === 0) note(cc, f / 2, t, 1.4, 'sine', 0.03); bgmStep++; }, 520);
+    bgmNext = c.currentTime + 0.08; bgmStep = 0;
+    bgmTimer = setInterval(() => {
+      const cc = actx; if (!cc || document.hidden) return;
+      if (bgmNext < cc.currentTime) bgmNext = cc.currentTime + 0.05;
+      while (bgmNext < cc.currentTime + 0.4) { bgmSchedule(cc, bgmNext, bgmStep); bgmNext += BGM_STEP; bgmStep++; }
+    }, 120);
   };
   const bgmStop = () => { clearInterval(bgmTimer); bgmTimer = null; };
   const buzz = (ok) => { if (st.settings.vibe && navigator.vibrate) navigator.vibrate(ok ? 120 : [120, 80, 120]); };
@@ -759,7 +782,7 @@
           </div>
         </div>
         ${intro ? `<details class="course-intro-tip" ${(route === 'his' || route === 'j-his') ? 'open' : ''}><summary>駅の案内</summary><p>${esc(intro)}</p></details>` : ''}
-        <div class="course-question">${tip}${illustration}<h2 id="qtext" tabindex="-1">${esc(q.q)}</h2></div>
+        <div class="course-question">${tip}${illustration}<h2 id="qtext" tabindex="-1" class="${q.drill ? 'drill-q' : ''}">${q.drill ? esc(q.q).replace(/(\d+)\/(\d+)/g, '<span class="frac"><span>$1</span><span>$2</span></span>') : esc(q.q)}</h2>${q.note ? `<p class="drill-note">${esc(q.note)}</p>` : ''}</div>
         ${q.diagram ? D.markup(q.diagram, run.position, esc) : q.num ? numPad(q) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
         <div id="fb" class="course-feedback" aria-live="polite"></div>
         <div class="course-tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${!q.diagram && !q.num && SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}<button class="link" data-course-exit>ここで中断</button></div>
@@ -1204,7 +1227,7 @@
       ${row('vibe', '振動で知らせる', navigator.vibrate ? '' : '<br><small>この端末では使えません</small>')}
       ${row('sound', '効果音')}
       ${row('motion', '埴輪が一歩進む演出')}
-      ${row('bgm', 'BGM（やさしい音楽）')}
+      ${row('bgm', 'BGM（リズムのある音楽）')}
       ${row('speak', '問題を読み上げる', tts ? '' : '<br><small>この端末では使えません</small>')}
       <p style="font-size:13px;color:var(--ink2)">声で答えるときは、問題画面の「🎤 声で答える」を押したときだけマイクを使います。</p>
       <div class="acts"><button class="go" data-close>とじる</button></div>`;

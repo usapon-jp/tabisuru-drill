@@ -625,3 +625,8 @@ dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 
 .num-key:active{transform:translateY(3px);box-shadow:none}
 .num-key:disabled{opacity:.5}
 .course-q-figure{margin:0 auto 6px;max-width:300px}.course-q-figure svg{display:block;margin:0 auto}
+.course-question:has(.drill-q){padding:18px 12px 14px}
+.drill-q{font-size:clamp(1.7rem,9vw,2.3rem)!important;letter-spacing:.04em;font-weight:900;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.35em}
+.drill-note{margin:6px 0 0;font-size:.82rem;color:#705125}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;font-size:.8em}
+.frac>span:first-child{border-bottom:2px solid currentColor;padding:0 .2em}
