@@ -852,6 +852,6 @@
     ['近代', '開国と明治維新。近代国家と産業が発展し、二つの世界大戦へ。'],
     ['現代', '戦後改革、国際社会への復帰。冷戦とその終結を経て現代の課題へ。']
   ];
-  const routeKeys = (grade) => Object.keys(subjects).filter((key) => (subjects[key].grade || 'e') === grade);
+  const routeKeys = (grade) => Object.keys(subjects).filter((key) => subjects[key].exam || (subjects[key].grade || 'e') === grade);
   window.PD_CURRICULUM = { bank, subjects, routeKeys, juniorTimeline, routes, stations, units, sourceUnits, timeline, clean, nextStation, prepare, reviewItems, reviewQuestion, learn, belongs, questionHint, historyUnitsPassed };
 })();

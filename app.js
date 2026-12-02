@@ -321,7 +321,8 @@
         ${st.grade === 'e' ? `<button class="pill math" data-course="math"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">算数</span><span class="chev">›</span></button>
         <button class="pill lang" data-course="lang"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語</span><span class="chev">›</span></button>
         <button class="pill exam" data-go="exam"><span class="ic course-cover-icon" aria-hidden="true">🎯</span><span class="tx">受験対策<small>算数・社会</small></span><span class="chev">›</span></button>` : `<button class="pill math" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">📐</span><span class="tx">数学<small>じゅんび中</small></span></button>
-        <button class="pill lang" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語<small>じゅんび中</small></span></button>`}
+        <button class="pill lang" disabled style="opacity:.6"><span class="ic course-cover-icon" aria-hidden="true">✏️</span><span class="tx">国語<small>じゅんび中</small></span></button>
+        <button class="pill exam" data-go="exam"><span class="ic course-cover-icon" aria-hidden="true">🎯</span><span class="tx">受験対策<small>算数・社会</small></span><span class="chev">›</span></button>`}
       </div>
       <div class="mini">
         <button class="pill k" data-go="records"><span class="ic">${img('ic_kiroku')}</span><span class="tx">きろく</span></button>
@@ -1319,5 +1320,9 @@
   });
   window.addEventListener('pagehide', flushStudy);
   go(isNew ? 'setup' : 'home');
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && view === 'home' && !document.querySelector('dialog[open]')) location.reload(); });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 })();
