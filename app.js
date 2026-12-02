@@ -727,6 +727,125 @@
     lang: '答えの前後にある言葉を、もう一度つないで読もう。'
   }[q.s];
   const courseChoices = (q) => run.order.map((o, k) => `<button class="ch c${k}" data-pick="${k}"><b>${k + 1}</b><span>${esc(q.c[o])}</span></button>`).join('');
+  const colBoard = () => `<div class="col-play">
+      <div class="col-chips" data-col-chips></div>
+      <div class="col-board" data-col-board></div>
+      <p class="col-hint" data-col-hint aria-live="polite"></p>
+      <div class="col-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((k) => `<button class="num-key" data-colkey="${k}">${k}</button>`).join('')}</div></div>`;
+  function colStart(q) { run.col = { q: q.col, idx: 0, vals: [], status: [], wrong: 0, miss: 0, done: false, pointDone: false, pw: 0, dp: null }; colDraw(); }
+  function colDraw(msg) {
+    const c = run.col, step = c.q.steps[c.idx], left = c.q.steps.length - c.idx;
+    $('[data-col-board]').insertAdjacentHTML('afterbegin', '');
+    const board = $('[data-col-board]');
+    board.querySelector('.cg')?.remove();
+    board.insertAdjacentHTML('afterbegin', window.PD_COL.render(c.q, c));
+    const pointPhase = !step && c.q.point && !c.pointDone;
+    $('[data-col-hint]').innerHTML = step ? `<b>${msg && msg !== 'ok' ? esc(msg) + ' ' : ''}${esc(step.hint)}</b><span class="col-left">あと${left}けた</span>`
+      : pointPhase ? `<b>${msg && msg !== 'ok' ? esc(msg) + ' ' : ''}${esc(c.q.point.hint)}</b><span class="dp-chip" data-dpchip aria-label="小数点">．</span>` : '';
+    if (pointPhase) colGaps();
+    $('[data-col-chips]').innerHTML = `<span class="col-mascot${msg === 'ok' ? ' hop' : ''}">${img('avatar_plain')}</span>${c.q.point ? `<span class="col-expr">${esc(run.items[run.i].q)}</span>` : ''}<span>正解 <b>${run.ok}</b>/${run.items.length}</span><span>おしい <b>${run.stat.miss}</b></span><span>コンボ <b>${run.stat.combo}</b></span><span>★ <b>${run.stat.pts}</b></span>`;
+  }
+  function colGaps() {
+    const c = run.col, board = $('[data-col-board]'), cg = board.querySelector('.cg'), P = c.q.point;
+    const cols = []; c.q.rows[P.row].forEach((cell, ci) => { if (cell.k !== undefined) cols.push(ci); });
+    const cells = [...cg.children], br = board.getBoundingClientRect();
+    c.gaps = cols.map((ci, i) => i).concat(cols.length);
+    c.gapAns = cols.length - P.dec;
+    c.gaps.forEach((i) => {
+      const cell = cells[P.row * c.q.cols + (i < cols.length ? cols[i] : cols[cols.length - 1])], r = cell.getBoundingClientRect();
+      const el = document.createElement('button');
+      el.className = 'cg-gap'; el.dataset.gap = i; el.setAttribute('aria-label', `${i}番目のすき間`);
+      el.style.cssText = `left:${(i < cols.length ? r.left : r.right) - br.left - 11}px;top:${r.top - br.top}px;height:${r.height}px`;
+      board.appendChild(el);
+    });
+    c.pointCols = cols;
+  }
+  function colPlace(i) {
+    if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
+    const c = run.col, P = c.q.point;
+    if (c.pointDone || !P || i === undefined) return;
+    const finish = () => { c.done = true; if (c.miss === 0) colPop('', true); courseAnswer(c.miss === 0); };
+    const ok = i === c.gapAns;
+    if (!ok) {
+      c.pw++; c.miss++; run.stat.combo = 0; run.stat.miss++; beep(false);
+      if (c.pw < 2) { colDraw('もういちど！'); const b = $('[data-col-board]'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    } else { run.stat.combo++; run.stat.pts += 50; beep('tick'); buzz(true); }
+    c.pointDone = true;
+    c.dp = c.gapAns < c.pointCols.length ? { r: P.row, c: c.pointCols[c.gapAns] } : null;
+    $('[data-col-board]').querySelectorAll('.cg-gap').forEach((g) => g.remove());
+    if (ok) colPop('+50');
+    colDraw(ok ? 'ok' : '');
+    finish();
+  }
+  function colDrag(ev) {
+    const chip = ev.target.closest('[data-dpchip]');
+    if (!chip || !run?.col) return;
+    ev.preventDefault();
+    const fl = document.createElement('div');
+    fl.className = 'dp-float'; fl.textContent = '．';
+    document.body.appendChild(fl);
+    const nearest = (x, y) => {
+      let best = null, bd = 1e9;
+      document.querySelectorAll('.cg-gap').forEach((g) => { const r = g.getBoundingClientRect(), dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2), d = Math.hypot(dx, dy * 0.6); if (d < bd) { bd = d; best = g; } });
+      return bd < 44 ? best : null;
+    };
+    const mv = (e) => {
+      fl.style.left = e.clientX + 'px'; fl.style.top = e.clientY + 'px';
+      const n = nearest(e.clientX, e.clientY);
+      document.querySelectorAll('.cg-gap').forEach((g) => g.classList.toggle('hot', g === n));
+    };
+    const up = (e) => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      const n = nearest(e.clientX, e.clientY); fl.remove();
+      window.__dpAt = Date.now();
+      if (n && e.type === 'pointerup') colPlace(Number(n.dataset.gap));
+      else document.querySelectorAll('.cg-gap').forEach((g) => g.classList.remove('hot'));
+    };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    mv(ev);
+  }
+  function colPop(text, big) {
+    if (!st.settings.motion) return;
+    const board = $('[data-col-board]');
+    if (!board) return;
+    const items = big ? ['✨', '🌟', '⭐', '✨', '🌟', '💫'] : [text];
+    items.forEach((t, k) => {
+      const el = document.createElement('span');
+      el.className = big ? 'cg-burst' : 'cg-pop';
+      el.textContent = t;
+      if (big) el.style.cssText = `--dx:${(k - 2.5) * 46}px;--dy:${-30 - (k % 3) * 28}px;animation-delay:${k * 0.04}s`;
+      board.appendChild(el);
+      setTimeout(() => el.remove(), 1000);
+    });
+  }
+  function colInput(ch) {
+    if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
+    const c = run.col, step = c.q.steps[c.idx];
+    if (!step) return;
+    const finish = () => {
+      c.done = true;
+      const perfect = c.miss === 0;
+      if (perfect) colPop('', true);
+      courseAnswer(perfect);
+    };
+    if (ch === step.ans) {
+      c.vals[c.idx] = ch; c.status[c.idx] = 'ok'; c.idx++; c.wrong = 0;
+      run.stat.combo++;
+      const gain = 10 * Math.min(run.stat.combo, 10);
+      run.stat.pts += gain;
+      if (c.idx < c.q.steps.length) { beep('tick'); buzz(true); }
+      colPop(`+${gain}`);
+      colDraw('ok');
+      if (c.idx >= c.q.steps.length && !c.q.point) finish();
+    } else {
+      c.wrong++; c.miss++; run.stat.combo = 0; run.stat.miss++;
+      beep(false);
+      if (c.wrong >= 2) { c.vals[c.idx] = step.ans; c.status[c.idx] = 'miss'; c.idx++; c.wrong = 0; colDraw(''); if (c.idx >= c.q.steps.length && !c.q.point) return finish(); return; }
+      colDraw('もういちど！');
+      const board = $('[data-col-board]');
+      board.classList.remove('shake'); void board.offsetWidth; board.classList.add('shake');
+    }
+  }
   const numText = (q, value) => value ? `${value}${q.u || ''}` : '□';
   const numPad = (q) => `<div class="num-entry" data-num-entry>
       <div class="num-display" id="numval" aria-live="polite"><span>□</span></div>
@@ -764,7 +883,8 @@
     run.locked = false;
     run.retry = false;
     run.revealPending = false;
-    run.order = q.diagram || q.num ? [] : shuffle([0, 1, 2]);
+    run.order = q.diagram || q.num || q.col ? [] : shuffle([0, 1, 2]);
+    run.stat ||= { combo: 0, pts: 0, miss: 0 };
     run.num = '';
     run.chosenText = '';
     run.position = q.diagram ? { order: shuffle(D.diagrams[q.diagram].tiles.map(([id]) => id)), placed: {}, fixed: [], wrong: [], selected: '' } : null;
@@ -782,15 +902,16 @@
           </div>
         </div>
         ${intro ? `<details class="course-intro-tip" ${(route === 'his' || route === 'j-his') ? 'open' : ''}><summary>駅の案内</summary><p>${esc(intro)}</p></details>` : ''}
-        <div class="course-question">${tip}${illustration}<h2 id="qtext" tabindex="-1" class="${q.drill ? 'drill-q' : ''}">${q.drill ? esc(q.q).replace(/(\d+)\/(\d+)/g, '<span class="frac"><span>$1</span><span>$2</span></span>') : esc(q.q)}</h2>${q.note ? `<p class="drill-note">${esc(q.note)}</p>` : ''}</div>
-        ${q.diagram ? D.markup(q.diagram, run.position, esc) : q.num ? numPad(q) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
+        <div class="course-question${q.col ? ' col-q' : ''}">${tip}${illustration}<h2 id="qtext" tabindex="-1" class="${q.col ? 'sr-only' : q.drill ? 'drill-q' : ''}">${q.drill ? esc(q.q).replace(/(\d+)\/(\d+)/g, '<span class="frac"><span>$1</span><span>$2</span></span>') : esc(q.q)}</h2>${q.note ? `<p class="drill-note">${esc(q.note)}</p>` : ''}</div>
+        ${q.diagram ? D.markup(q.diagram, run.position, esc) : q.col ? colBoard() : q.num ? numPad(q) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
         <div id="fb" class="course-feedback" aria-live="polite"></div>
-        <div class="course-tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${!q.diagram && !q.num && SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}<button class="link" data-course-exit>ここで中断</button></div>
+        <div class="course-tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${!q.diagram && !q.num && !q.col && SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}<button class="link" data-course-exit>ここで中断</button></div>
       </div>
       <div class="course-actions"><button class="tool course-retry" data-course-retry hidden>もう一度</button>
         <button class="go" data-course-submit ${q.diagram || q.num ? 'disabled' : 'hidden'}>答え合わせ</button>
         <button class="go" data-course-next ${q.diagram || q.num ? 'hidden' : 'disabled'}>次へ</button></div>`;
     if (q.diagram) updatePlacement();
+    if (q.col) colStart(q);
     $('#qtext').focus({ preventScroll: true });
     if (st.settings.speak) readQuestion();
   }
@@ -895,9 +1016,9 @@
     next.textContent = run.revealPending ? 'こたえを見る' : '次へ';
     next.hidden = false;
     next.disabled = false;
-    for (const button of main.querySelectorAll('[data-pick], [data-num]')) button.disabled = true;
+    for (const button of main.querySelectorAll('[data-pick], [data-num], [data-colkey]')) button.disabled = true;
     if (!ok && run.retry) return showCourseSolution();
-    if (ok && run.items[run.i].drill) { const answered = run; setTimeout(() => { if (run === answered && view === 'course-quiz' && run.locked && !next.hidden && !next.disabled) next.click(); }, 450); }
+    if (ok && run.items[run.i].drill) { const answered = run; setTimeout(() => { if (run === answered && view === 'course-quiz' && run.locked && !next.hidden && !next.disabled) next.click(); }, run.items[run.i].col ? 1100 : 450); }
     if (st.settings.speak) speak(result + '。' + (!ok ? courseHint(q) : ''));
     focusCourseNext();
   }
@@ -919,6 +1040,8 @@
       run.position.wrong = [];
       updatePlacement();
       answer = '図に正しい配置を出したよ。';
+    } else if (q.col) {
+      answer = `正解は「${q.ans}」です。`;
     } else if (q.num) {
       $('#numval').innerHTML = `<span>${esc(q.ans)}${esc(q.u || '')}</span>`;
       $('#numval').classList.remove('is-wrong');
@@ -1016,6 +1139,8 @@
     go('course', current.route);
   }
 
+  main.addEventListener('pointerdown', (event) => { if (event.target.closest('[data-dpchip]')) colDrag(event); });
+  main.addEventListener('click', (event) => { const g = event.target.closest('.cg-gap'); if (g && Date.now() - (window.__dpAt || 0) > 400) colPlace(Number(g.dataset.gap)); });
   main.addEventListener('click', D.cancelDragClick, true);
   main.addEventListener('pointerdown', (event) => {
     D.startDrag(event, main, view === 'course-quiz' && !!run.position && !run.locked);
@@ -1148,6 +1273,7 @@
   document.addEventListener('keydown', (e) => {
     if (view !== 'course-quiz' || !run || e.ctrlKey || e.metaKey || e.altKey) return;
     const q = run.items[run.i];
+    if (q?.col && /^[0-9]$/.test(e.key) && !document.querySelector('dialog[open]')) { e.preventDefault(); return colInput(e.key); }
     if (!q?.num || document.querySelector('dialog[open]')) return;
     if (/^[0-9./]$/.test(e.key) && !run.locked) { e.preventDefault(); return numInput(e.key === '/' && !q.frac ? '' : e.key === '.' && q.frac ? '' : e.key); }
     if (e.key === 'Backspace' && !run.locked) { e.preventDefault(); return numInput('⌫'); }
@@ -1313,6 +1439,7 @@
       return go(run.i >= run.items.length ? 'course-result' : 'course-quiz');
     }
     if ('courseRetry' in d && run?.course && run.locked) return retryCourse();
+    if ('colkey' in d) return colInput(d.colkey);
     if ('num' in d) return numInput(d.num);
     if ('courseSubmit' in d) return run?.items?.[run.i]?.num ? submitNum() : submitPlacement();
     if (d.courseMore || 'courseExit' in d) return leaveCourse(d.courseMore);

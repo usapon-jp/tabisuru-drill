@@ -679,7 +679,7 @@
           if (!defs.every(Boolean) && k > 0) defs = defs.filter(Boolean);
           defs.forEach((d, n) => {
             const id = `course-exam-${slug}-${si + 1}-${n + 1}${k ? '-v' + k : ''}`;
-            const opts = { exam: route, hint: d.h || '', ...(d.svg ? { svg: d.svg, alt: d.alt || '' } : {}), ...(d.n !== undefined ? { num: true, ans: d.n } : {}), ...(d.frac ? { frac: true } : {}), ...(d.drill ? { drill: true } : {}), ...(d.note ? { note: d.note } : {}) };
+            const opts = { exam: route, hint: d.h || '', ...(d.svg ? { svg: d.svg, alt: d.alt || '' } : {}), ...(d.n !== undefined ? { ans: d.n, ...(d.col ? { col: d.col } : { num: true }) } : {}), ...(d.frac ? { frac: true } : {}), ...(d.drill ? { drill: true } : {}), ...(d.note ? { note: d.note } : {}) };
             const q = { id, s: spec.s, q: d.q, c: d.n !== undefined ? [] : d.c, a: 0, e: d.e, ...opts };
             if (k === 0) { bank[id] = q; base.push(id); }
             else {

@@ -111,6 +111,15 @@
   const decAdd = (r) => rows(10, (i) => { const a = R(r, 12, 99), b = R(r, 12, 99); return i % 2 ? D(`${fmt(a / 10 + b / 10)} － ${fmt(b / 10)} ＝`, fmt(a / 10), `${fmt(a / 10 + b / 10)}－${fmt(b / 10)}＝${fmt(a / 10)}`) : D(`${fmt(a / 10)} ＋ ${fmt(b / 100)} ＝`, fmt(a / 10 + b / 100), `${fmt(a / 10)}＋${fmt(b / 100)}＝${fmt(a / 10 + b / 100)}`); });
   const decMul = (r) => rows(10, (i) => { const a = R(r, 12, 99), b = R(r, 2, 9); return i % 2 ? D(`${fmt(a / 10)} × ${fmt(b / 10)} ＝`, fmt(a * b / 100), `${fmt(a / 10)}×${fmt(b / 10)}＝${fmt(a * b / 100)}`) : D(`${fmt(a / 10)} × ${b} ＝`, fmt(a * b / 10), `${fmt(a / 10)}×${b}＝${fmt(a * b / 10)}`); });
   const decDiv = (r) => rows(10, (i) => { const d = pick(r, [2, 4, 5, 8]), m = R(r, 3, 19); return i % 2 ? D(`${fmt(d * m / 10)} ÷ ${fmt(d / 10)} ＝`, m, `${fmt(d * m / 10)}÷${fmt(d / 10)}＝${m}`) : D(`${fmt(d * m / 10)} ÷ ${d} ＝`, fmt(m / 10), `${fmt(d * m / 10)}÷${d}＝${fmt(m / 10)}`); });
+  // 筆算ドリル（マスを1けたずつ埋める）。1駅6問
+  const colItem = (kind, a, b, ans, text) => ({ q: text, n: String(ans), drill: true, col: window.PD_COL[kind](a, b), e: `${text} ＝ ${ans}` });
+  const decC = (kind, a, b, ans, text, ...rest) => ({ q: text, n: ans, drill: true, col: window.PD_COL[kind](a, b, ...rest), e: `${text} ＝ ${ans}` });
+  const decMulC = (r) => rows(6, () => { let a, b; do { a = R(r, 11, 99); b = R(r, 11, 99); } while (a % 10 === 0 || b % 10 === 0 || (a % 10) * (b % 10) % 10 === 0); return decC('decMul', a, b, fmt(a * b / 100), `${fmt(a / 10)} × ${fmt(b / 10)}`, 1, 1); });
+  const decDivC = (r) => rows(6, () => { let d, q; do { d = R(r, 2, 9); q = R(r, 12, 99); } while (q % 10 === 0 || (d * q) % 10 === 0); return decC('decDiv', d * q, d, fmt(q / 10), `${fmt(d * q / 10)} ÷ ${d}`, 1); });
+  const addC = (lo, hi, lo2, hi2, carry) => (r) => rows(6, () => { let a, b; do { a = R(r, lo, hi); b = R(r, lo2, hi2); } while (carry && a % 10 + b % 10 < 10); return colItem('add', a, b, a + b, `${a} ＋ ${b}`); });
+  const subC = (lo, hi, lo2, hi2, borrow) => (r) => rows(6, () => { let a, b; do { a = R(r, lo, hi); b = R(r, lo2, hi2); } while (b >= a || (borrow && a % 10 >= b % 10)); return colItem('sub', a, b, a - b, `${a} － ${b}`); });
+  const mulC = (lo, hi, lo2, hi2) => (r) => rows(6, () => { let b; const a = R(r, lo, hi); do { b = R(r, lo2, hi2); } while (String(b).includes('0')); return colItem('mul', a, b, a * b, `${a} × ${b}`); });
+  const divC = (dlo, dhi, qlo, qhi) => (r) => rows(6, () => { let d, q, a; do { d = R(r, dlo, dhi); q = R(r, qlo, qhi); a = d * q; } while (String(q).includes('0') || a > 999); return colItem('div', a, d, q, `${a} ÷ ${d}`); });
   const dens = [2, 3, 4, 5, 6, 8, 9, 10, 12];
   const fr = (r) => { const b = pick(r, dens), a = R(r, 1, b - 1); return [a, b]; };
   const fracG = (kind) => (r) => rows(10, () => {
@@ -128,17 +137,17 @@
     return R(r, 0, 1) ? D(`( ${a} ＋ ${f} ) × ${c} ＝`, (a + f) * c, `かっこの中が先。${a}＋${f}＝${a + f}、×${c}＝${(a + f) * c}`) : D(`( ${f + c * e} － ${f} ) ÷ ${c} ＝`, e, `かっこの中が先。${f + c * e}－${f}＝${c * e}、÷${c}＝${e}`);
   });
   const mixG = (r) => [...addG(100, 9999, 100, 4999)(r).slice(0, 2), ...subG(1200, 9800, 130, 899)(r).slice(0, 1), ...mulG(12, 98, 12, 89)(r).slice(0, 2), ...divG(12, 39, 12, 39)(r).slice(0, 1), ...decMul(r).slice(0, 1), ...fracG('mul')(r).slice(0, 1), ...fracG('add')(r).slice(0, 1), ...orderG('paren')(r).slice(0, 1)];
-  unit('drill-add', '計算ドリル① たし算・ひき算', '式を見て、答えの数字をどんどん入力。正解なら自動で次へ進むよ。', [
-    ['① 2けた＋2けた', addG(12, 89, 12, 89)], ['② 3けた＋3けた（くり上がり）', addG(120, 899, 120, 899, true)], ['③ 4けた＋3けた', addG(1200, 9899, 120, 899)],
-    ['④ 2けた－2けた', subG(30, 99, 12, 89)], ['⑤ 3けた－3けた（くり下がり）', subG(300, 999, 120, 899, true)], ['⑥ 4けた－3けた', subG(1200, 9800, 130, 899)]
+  unit('drill-add', '計算ドリル① たし算・ひき算', '筆算の形が出ます。光っているマスに、1けたずつ数字を入れよう。', [
+    ['① 2けた＋2けた', addC(12, 89, 12, 89, true)], ['② 3けた＋3けた（くり上がり）', addC(120, 899, 120, 899, true)], ['③ 4けた＋3けた', addC(1200, 9899, 120, 899)],
+    ['④ 2けた－2けた', subC(30, 99, 12, 89, true)], ['⑤ 3けた－3けた（くり下がり）', subC(300, 999, 120, 899, true)], ['⑥ 4けた－3けた', subC(1200, 9800, 130, 899)]
   ]);
   unit('drill-mul', '計算ドリル② かけ算', '易しいかけ算から、だんだん大きい数へ。', [
-    ['① 2けた×1けた', mulG(12, 99, 3, 9)], ['② 3けた×1けた', mulG(120, 987, 3, 9)], ['③ 2けた×2けた', mulG(12, 98, 12, 89)], ['④ 3けた×2けた', mulG(120, 987, 12, 89)]
+    ['① 2けた×1けた', mulC(12, 99, 3, 9)], ['② 3けた×1けた', mulC(120, 987, 3, 9)], ['③ 2けた×2けた', mulC(12, 98, 12, 89)], ['④ 3けた×2けた', mulC(120, 987, 12, 89)]
   ]);
   unit('drill-div', '計算ドリル③ わり算', 'わり切れるわり算を、小さい数から順に。', [
-    ['① 2けた÷1けた', divG(3, 9, 12, 19)], ['② 3けた÷1けた', divG(3, 9, 110, 299)], ['③ 2けた÷2けた', divG(12, 39, 2, 9)], ['④ 3けた÷2けた', divG(12, 39, 12, 39)]
+    ['① 2けた÷1けた', divC(3, 9, 12, 19)], ['② 3けた÷1けた', divC(3, 9, 112, 299)], ['③ 2けた÷2けた', divC(12, 39, 2, 9)], ['④ 3けた÷2けた', divC(12, 39, 12, 39)]
   ]);
-  unit('drill-dec', '計算ドリル④ 小数', '小数点の位置に気をつけて。', [['① 小数のたし算・ひき算', decAdd], ['② 小数のかけ算', decMul], ['③ 小数のわり算', decDiv]]);
+  unit('drill-dec', '計算ドリル④ 小数', '小数点の位置に気をつけて。', [['① 小数のたし算・ひき算', decAdd], ['② 小数のかけ算（小数点をドラッグ）', decMulC], ['③ 小数のわり算（小数点をドラッグ）', decDivC]]);
   unit('drill-frac', '計算ドリル⑤ 分数', '答えは約分した形で入力します。「/」キーで分数の線を入れます。', [
     ['① 約分', fracG('reduce')], ['② 分数のたし算', fracG('add')], ['③ 分数のひき算', fracG('sub')], ['④ 分数のかけ算', fracG('mul')], ['⑤ 分数のわり算', fracG('div')]
   ]);
