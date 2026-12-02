@@ -116,6 +116,51 @@
   const decC = (kind, a, b, ans, text, ...rest) => ({ q: text, n: ans, drill: true, col: window.PD_COL[kind](a, b, ...rest), e: `${text} ＝ ${ans}` });
   const decMulC = (r) => rows(6, () => { let a, b; do { a = R(r, 11, 99); b = R(r, 11, 99); } while (a % 10 === 0 || b % 10 === 0 || (a % 10) * (b % 10) % 10 === 0); return decC('decMul', a, b, fmt(a * b / 100), `${fmt(a / 10)} × ${fmt(b / 10)}`, 1, 1); });
   const decDivC = (r) => rows(6, () => { let d, q; do { d = R(r, 2, 9); q = R(r, 12, 99); } while (q % 10 === 0 || (d * q) % 10 === 0); return decC('decDiv', d * q, d, fmt(q / 10), `${fmt(d * q / 10)} ÷ ${d}`, 1); });
+  const decASC = (r) => rows(6, (i) => {
+    const sub = i % 2, da = R(r, 1, 2), db = 3 - da === 2 && R(r, 0, 1) ? 2 : 1, dec = Math.max(da, db), pa = dec - da, pb = dec - db;
+    let a, b, A, B;
+    do { a = R(r, 12, da === 1 ? 99 : 489); b = R(r, 12, db === 1 ? 99 : 489); A = a * 10 ** pa; B = b * 10 ** pb; } while (a % 10 === 0 || b % 10 === 0 || (sub ? A <= B + 10 ** dec : String(A + B).length <= dec));
+    const x = fmt(a / 10 ** da), y = fmt(b / 10 ** db), ans = fmt((sub ? A - B : A + B) / 10 ** dec);
+    return { q: `${x} ${sub ? '－' : '＋'} ${y}`, n: ans, drill: true, col: window.PD_COL.decAS(sub ? 'sub' : 'add', A, B, dec, pa, pb), e: `${x} ${sub ? '－' : '＋'} ${y} ＝ ${ans}` };
+  });
+  const fo = (ex) => ({ drill: true, ...ex });
+  const fracC = (kind) => (r) => rows(6, () => {
+    const B = window.PD_COL.frBoard, S = String;
+    const red = (n, d, pre) => { const g = gcd(n, d); return g > 1 ? [{ o: '＝' }, { f: [n / g, d / g], i: [`${n} と ${d} を ${g} でわる`, `${n} と ${d} を ${g} でわる`] }] : []; };
+    if (kind === 'reduce') {
+      const [p, q] = pick(r, [[1, 2], [2, 3], [3, 4], [3, 5], [5, 6], [2, 5], [4, 7], [5, 8]]), m = R(r, 2, 6);
+      return fo({ q: `${p * m}/${q * m} ＝`, n: frac(p, q), col: B([[{ f: [p * m, q * m] }, { o: '＝' }, { f: [p, q], i: [`分子と分母を ${m} でわる： ${p * m}÷${m}`, `分子と分母を ${m} でわる： ${q * m}÷${m}`] }]]), e: `${m}でわって${frac(p, q)}` });
+    }
+    let [a, b] = fr(r), [c, d] = fr(r);
+    if (kind === 'add' || kind === 'sub') {
+      if (kind === 'sub') { if (a * d < c * b) [a, b, c, d] = [c, d, a, b]; if (a * d === c * b) { a = 1; b = 2; c = 1; d = 3; } }
+      const L = lcm(b, d), na = a * L / b, nc = c * L / d, T = kind === 'add' ? na + nc : na - nc, op = kind === 'add' ? '＋' : '－';
+      const h = (k) => `${k === 0 ? a : c} × ${L / (k === 0 ? b : d)}（分母を ${L} にそろえる）`;
+      return fo({ q: `${a}/${b} ${op} ${c}/${d} ＝`, n: frac(T, L), col: B([
+        [{ f: [a, b] }, { o: op }, { f: [c, d] }, { o: '＝' }, { f: [na, L], i: [h(0), `${b} と ${d} の最小公倍数`], df: true }, { o: op }, { f: [nc, L], i: [h(1), `${b} と ${d} の最小公倍数`], df: true }],
+        [{ o: '＝' }, { f: [T, L], i: [`${na} ${op} ${nc}`, '分母はそのまま'], df: true }, ...red(T, L)]]), e: `通分して${kind === 'add' ? '足して' : '引いて'}約分。${frac(T, L)}` });
+    }
+    if (kind === 'mul') {
+      const rd = red(a * c, b * d), ls = [[{ f: [a, b] }, { o: '×' }, { f: [c, d] }, { o: '＝' }, { f: [a * c, b * d], i: [`分子どうし： ${a} × ${c}`, `分母どうし： ${b} × ${d}`] }]];
+      if (rd.length) ls.push([{ o: '＝' }, ...rd]);
+      return fo({ q: `${a}/${b} × ${c}/${d} ＝`, n: frac(a * c, b * d), col: B(ls), e: `分子どうし・分母どうしをかけて約分。${frac(a * c, b * d)}` });
+    }
+    return fo({ q: `${a}/${b} ÷ ${c}/${d} ＝`, n: frac(a * d, b * c), col: B([
+      [{ f: [a, b] }, { o: '÷' }, { f: [c, d] }, { o: '＝' }, { f: [a, b] }, { o: '×' }, { f: [d, c], i: ['わる数の 分子と分母を入れかえる', 'わる数の 分子と分母を入れかえる'] }],
+      [{ o: '＝' }, { f: [a * d, b * c], i: [`分子どうし： ${a} × ${d}`, `分母どうし： ${b} × ${c}`] }, ...red(a * d, b * c)]]), e: `わる数をひっくり返してかける。${frac(a * d, b * c)}` });
+  });
+  const orderC = (kind) => (r) => rows(6, () => {
+    const E = window.PD_COL.eqBoard, b = R(r, 2, 9), c = R(r, 2, 9), mk = (q, n, board, e) => fo({ q, n, col: board, e });
+    if (kind === 'first') {
+      const t = R(r, 0, 2), a = R(r, b * c + 3, b * c + 50), p = b * c;
+      if (t === 0) return mk(`${a} ＋ ${b} × ${c}`, a + p, E([[`${a}＋${b}×${c}`], ['＝', `${a}＋`, { i: p, h: `かけ算が先！ ${b} × ${c}` }], ['＝', { i: a + p, h: `${a} ＋ ${p}` }]]), `${b}×${c}＝${p}を先に。${a}＋${p}＝${a + p}`);
+      if (t === 1) return mk(`${a} － ${b} × ${c}`, a - p, E([[`${a}－${b}×${c}`], ['＝', `${a}－`, { i: p, h: `かけ算が先！ ${b} × ${c}` }], ['＝', { i: a - p, h: `${a} － ${p}` }]]), `${b}×${c}＝${p}を先に。${a}－${p}＝${a - p}`);
+      return mk(`${p} ÷ ${c} ＋ ${a}`, b + a, E([[`${p}÷${c}＋${a}`], ['＝', { i: b, h: `わり算が先！ ${p} ÷ ${c}` }, `＋${a}`], ['＝', { i: b + a, h: `${b} ＋ ${a}` }]]), `${p}÷${c}＝${b}を先に。${b}＋${a}＝${b + a}`);
+    }
+    const a = R(r, 3, 30), e = R(r, 3, 12), f = R(r, 5, 30);
+    if (R(r, 0, 1)) return mk(`( ${a} ＋ ${f} ) × ${c}`, (a + f) * c, E([[`（${a}＋${f}）×${c}`], ['＝', { i: a + f, h: `かっこの中が先！ ${a} ＋ ${f}` }, `×${c}`], ['＝', { i: (a + f) * c, h: `${a + f} × ${c}` }]]), `かっこの中が先。${a}＋${f}＝${a + f}、×${c}＝${(a + f) * c}`);
+    return mk(`( ${f + c * e} － ${f} ) ÷ ${c}`, e, E([[`（${f + c * e}－${f}）÷${c}`], ['＝', { i: c * e, h: `かっこの中が先！ ${f + c * e} － ${f}` }, `÷${c}`], ['＝', { i: e, h: `${c * e} ÷ ${c}` }]]), `かっこの中が先。${f + c * e}－${f}＝${c * e}、÷${c}＝${e}`);
+  });
   const addC = (lo, hi, lo2, hi2, carry) => (r) => rows(6, () => { let a, b; do { a = R(r, lo, hi); b = R(r, lo2, hi2); } while (carry && a % 10 + b % 10 < 10); return colItem('add', a, b, a + b, `${a} ＋ ${b}`); });
   const subC = (lo, hi, lo2, hi2, borrow) => (r) => rows(6, () => { let a, b; do { a = R(r, lo, hi); b = R(r, lo2, hi2); } while (b >= a || (borrow && a % 10 >= b % 10)); return colItem('sub', a, b, a - b, `${a} － ${b}`); });
   const mulC = (lo, hi, lo2, hi2) => (r) => rows(6, () => { let b; const a = R(r, lo, hi); do { b = R(r, lo2, hi2); } while (String(b).includes('0')); return colItem('mul', a, b, a * b, `${a} × ${b}`); });
@@ -147,11 +192,11 @@
   unit('drill-div', '計算ドリル③ わり算', 'わり切れるわり算を、小さい数から順に。', [
     ['① 2けた÷1けた', divC(3, 9, 12, 19)], ['② 3けた÷1けた', divC(3, 9, 112, 299)], ['③ 2けた÷2けた', divC(12, 39, 2, 9)], ['④ 3けた÷2けた', divC(12, 39, 12, 39)]
   ]);
-  unit('drill-dec', '計算ドリル④ 小数', '小数点の位置に気をつけて。', [['① 小数のたし算・ひき算', decAdd], ['② 小数のかけ算（小数点をドラッグ）', decMulC], ['③ 小数のわり算（小数点をドラッグ）', decDivC]]);
+  unit('drill-dec', '計算ドリル④ 小数', '小数点の位置に気をつけて。', [['① 小数のたし算・ひき算（小数点をそろえる）', decASC], ['② 小数のかけ算（小数点をドラッグ）', decMulC], ['③ 小数のわり算（小数点をドラッグ）', decDivC]]);
   unit('drill-frac', '計算ドリル⑤ 分数', '答えは約分した形で入力します。「/」キーで分数の線を入れます。', [
-    ['① 約分', fracG('reduce')], ['② 分数のたし算', fracG('add')], ['③ 分数のひき算', fracG('sub')], ['④ 分数のかけ算', fracG('mul')], ['⑤ 分数のわり算', fracG('div')]
+    ['① 約分', fracC('reduce')], ['② 分数のたし算', fracC('add')], ['③ 分数のひき算', fracC('sub')], ['④ 分数のかけ算', fracC('mul')], ['⑤ 分数のわり算', fracC('div')]
   ]);
-  unit('drill-order', '計算ドリル⑥ 計算の順番', 'かけ算・わり算を先に、かっこの中も先に。', [['① かけ算・わり算が先', orderG('first')], ['② かっこの計算', orderG('paren')]]);
+  unit('drill-order', '計算ドリル⑥ 計算の順番', 'かけ算・わり算を先に、かっこの中も先に。', [['① かけ算・わり算が先', orderC('first')], ['② かっこの計算', orderC('paren')]]);
   unit('drill-mix', '計算ドリル⑦ ぜんぶまぜて', 'いろいろな計算がまざります。', [['まぜまぜテスト', mixG]]);
 
   // 筆算ステップ① たし算・ひき算

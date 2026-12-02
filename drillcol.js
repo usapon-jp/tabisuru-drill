@@ -123,11 +123,60 @@
     return g;
   }
 
+  // 小数のたし算・ひき算：小数点をそろえて整数のように筆算、最後に小数点をドラッグ。dec=答えの小数のけた数, padA/padB=ならべるために足す0の数
+  function decAS(kind, A, B, dec, padA, padB) {
+    const g = kind === 'add' ? add(A, B) : sub(A, B), n = g.cols, last = g.rows.length - 1;
+    [[0, padA], [1, padB]].forEach(([r, pad]) => {
+      for (let i = 0; i < pad; i++) g.rows[r][n - 1 - i] = { ...g.rows[r][n - 1 - i], dim: true };
+      g.rows[r][n - dec].dot = true;
+    });
+    g.point = { row: last, dec, hint: `小数点をそろえて計算できたね。答えの小数点も、そろえた位置の真下に、ドラッグ！` };
+    g.steps[0].hint = '小数点をそろえて、整数のように筆算。' + g.steps[0].hint;
+    return g;
+  }
+
+  // 式を1行ずつ書き進める盤面（計算の順番）。トークン: 文字列(与え) / {i:'12', h:'ヒント'}(入力)
+  function eqBoard(lines) {
+    const width = (l) => l.reduce((x, t) => x + (typeof t === 'string' ? t.length : String(t.i).length), 0);
+    const g = make(Math.max(...lines.map(width)), lines.length);
+    lines.forEach((l, r) => {
+      let c = 0;
+      l.forEach((t) => {
+        if (typeof t === 'string') [...t].forEach((ch) => { put(g, r, c++, ch); });
+        else [...String(t.i)].forEach((ch) => { input(g, r, c++, ch, t.h); });
+      });
+    });
+    return g;
+  }
+
+  // 分数の盤面。トークン: {o:'＋'} / {f:[n,d], i:[hn,hd] | null, df:分母を先に}
+  function frBoard(lines) {
+    const w = (t) => (t.o ? 1 : Math.max(String(t.f[0]).length, String(t.f[1]).length));
+    const g = make(Math.max(...lines.map((l) => l.reduce((x, t) => x + w(t), 0))), lines.length * 3);
+    lines.forEach((l, li) => {
+      let c = 0;
+      const rn = li * 3, rd = li * 3 + 1;
+      l.forEach((t) => {
+        if (t.o) { put(g, rn, c, t.o, { mid: true }); c++; return; }
+        const wd = w(t), [n, d] = t.f.map(String);
+        for (let k = 0; k < wd; k++) put(g, rd, c + k, '', { ln: true });
+        const putPart = (str, row, hint, ex) => [...str].forEach((ch, k) => {
+          const col = c + wd - str.length + k;
+          if (hint) input(g, row, col, ch, hint, ex); else put(g, row, col, ch, ex);
+        });
+        const hn = t.i ? t.i[0] : '', hd = t.i ? t.i[1] : '';
+        if (t.df) { putPart(d, rd, hd, { ln: true }); putPart(n, rn, hn); } else { putPart(n, rn, hn); putPart(d, rd, hd, { ln: true }); }
+        c += wd;
+      });
+    });
+    return g;
+  }
+
   // 盤面をHTMLにする。state: { idx, vals, status }
   function render(g, state) {
     const cells = [];
     g.rows.forEach((row, r) => row.forEach((cell, c) => {
-      const line = (g.lines.includes(r) || cell.ln ? ' ln' : '') + (state.dp && state.dp.r === r && state.dp.c === c ? ' dpl' : '');
+      const line = (g.lines.includes(r) || cell.ln ? ' ln' : '') + (state.dp && state.dp.r === r && state.dp.c === c || cell.dot ? ' dpl' : '') + (cell.mid ? ' mid' : '');
       if (cell.k !== undefined) {
         const k = cell.k, val = state.vals[k];
         const cls = val !== undefined ? (state.status[k] === 'miss' ? ' miss' : ' done') : k === state.idx ? ' active' : ' wait';
@@ -137,5 +186,5 @@
     return `<div class="cg" style="--cols:${g.cols}" role="img" aria-label="筆算の図">${cells.join('')}</div>`;
   }
 
-  window.PD_COL = { add, sub, mul, div, decMul, decDiv, render };
+  window.PD_COL = { add, sub, mul, div, decMul, decDiv, decAS, eqBoard, frBoard, render };
 })();

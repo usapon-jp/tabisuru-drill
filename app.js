@@ -732,6 +732,8 @@
       <div class="col-board" data-col-board></div>
       <p class="col-hint" data-col-hint aria-live="polite"></p>
       <div class="col-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((k) => `<button class="num-key" data-colkey="${k}">${k}</button>`).join('')}</div></div>`;
+  const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+  setInterval(() => { const el = document.querySelector('[data-col-time]'); if (el && run?.t0 && view === 'course-quiz') el.textContent = clock(Date.now() - run.t0); }, 1000);
   function colStart(q) { run.col = { q: q.col, idx: 0, vals: [], status: [], wrong: 0, miss: 0, done: false, pointDone: false, pw: 0, dp: null }; colDraw(); }
   function colDraw(msg) {
     const c = run.col, step = c.q.steps[c.idx], left = c.q.steps.length - c.idx;
@@ -743,7 +745,7 @@
     $('[data-col-hint]').innerHTML = step ? `<b>${msg && msg !== 'ok' ? esc(msg) + ' ' : ''}${esc(step.hint)}</b><span class="col-left">あと${left}けた</span>`
       : pointPhase ? `<b>${msg && msg !== 'ok' ? esc(msg) + ' ' : ''}${esc(c.q.point.hint)}</b><span class="dp-chip" data-dpchip aria-label="小数点">．</span>` : '';
     if (pointPhase) colGaps();
-    $('[data-col-chips]').innerHTML = `<span class="col-mascot${msg === 'ok' ? ' hop' : ''}">${img('avatar_plain')}</span>${c.q.point ? `<span class="col-expr">${esc(run.items[run.i].q)}</span>` : ''}<span>正解 <b>${run.ok}</b>/${run.items.length}</span><span>おしい <b>${run.stat.miss}</b></span><span>コンボ <b>${run.stat.combo}</b></span><span>★ <b>${run.stat.pts}</b></span>`;
+    $('[data-col-chips]').innerHTML = `<span class="col-mascot${msg === 'ok' ? ' hop' : ''}">${img('avatar_plain')}</span>${c.q.point ? `<span class="col-expr">${esc(run.items[run.i].q)}</span>` : ''}<span>正解 <b>${run.ok}</b>/${run.items.length}</span><span>おしい <b>${run.stat.miss}</b></span><span>コンボ <b>${run.stat.combo}</b></span><span>★ <b>${run.stat.pts}</b></span><span class="col-timer">⏱ <b data-col-time>${clock(Date.now() - (run.t0 || Date.now()))}</b></span>`;
   }
   function colGaps() {
     const c = run.col, board = $('[data-col-board]'), cg = board.querySelector('.cg'), P = c.q.point;
@@ -764,7 +766,7 @@
     if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
     const c = run.col, P = c.q.point;
     if (c.pointDone || !P || i === undefined) return;
-    const finish = () => { c.done = true; if (c.miss === 0) colPop('', true); courseAnswer(c.miss === 0); };
+    const finish = () => { c.done = true; colMark(c.miss === 0); if (c.miss === 0) colPop('', true); courseAnswer(c.miss === 0); };
     const ok = i === c.gapAns;
     if (!ok) {
       c.pw++; c.miss++; run.stat.combo = 0; run.stat.miss++; beep(false);
@@ -804,6 +806,14 @@
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     mv(ev);
   }
+  function colMark(ok) {
+    const board = $('[data-col-board]');
+    if (!board) return;
+    const el = document.createElement('span');
+    el.className = `cg-mark ${ok ? 'ok' : 'ng'}`;
+    el.textContent = ok ? '○' : '×';
+    board.appendChild(el);
+  }
   function colPop(text, big) {
     if (!st.settings.motion) return;
     const board = $('[data-col-board]');
@@ -825,6 +835,7 @@
     const finish = () => {
       c.done = true;
       const perfect = c.miss === 0;
+      colMark(perfect);
       if (perfect) colPop('', true);
       courseAnswer(perfect);
     };
@@ -881,6 +892,7 @@
     const { route, station, review } = run.course;
     const subject = courseOf(route);
     run.locked = false;
+    run.t0 ||= Date.now();
     run.retry = false;
     run.revealPending = false;
     run.order = q.diagram || q.num || q.col ? [] : shuffle([0, 1, 2]);
@@ -902,7 +914,7 @@
           </div>
         </div>
         ${intro ? `<details class="course-intro-tip" ${(route === 'his' || route === 'j-his') ? 'open' : ''}><summary>駅の案内</summary><p>${esc(intro)}</p></details>` : ''}
-        <div class="course-question${q.col ? ' col-q' : ''}">${tip}${illustration}<h2 id="qtext" tabindex="-1" class="${q.col ? 'sr-only' : q.drill ? 'drill-q' : ''}">${q.drill ? esc(q.q).replace(/(\d+)\/(\d+)/g, '<span class="frac"><span>$1</span><span>$2</span></span>') : esc(q.q)}</h2>${q.note ? `<p class="drill-note">${esc(q.note)}</p>` : ''}</div>
+        <div class="course-question${q.col ? ' col-q' : ''}">${tip}${illustration}<h2 id="qtext" tabindex="-1" class="${q.col ? 'sr-only' : q.drill ? 'drill-q' : ''}">${q.drill && !q.col ? esc(q.q).replace(/(\d+)\/(\d+)/g, '<span class="frac"><span>$1</span><span>$2</span></span>') : esc(q.q)}</h2>${q.note ? `<p class="drill-note">${esc(q.note)}</p>` : ''}</div>
         ${q.diagram ? D.markup(q.diagram, run.position, esc) : q.col ? colBoard() : q.num ? numPad(q) : `<div class="choices course-choices" id="choices">${courseChoices(q)}</div>`}
         <div id="fb" class="course-feedback" aria-live="polite"></div>
         <div class="course-tools">${st.settings.speak && tts ? '<button class="tool" data-reread>🔊 もう一度きく</button>' : ''}${!q.diagram && !q.num && !q.col && SR ? '<button class="tool" data-voice>🎤 声で答える</button>' : ''}<button class="link" data-course-exit>ここで中断</button></div>
@@ -1042,6 +1054,8 @@
       answer = '図に正しい配置を出したよ。';
     } else if (q.col) {
       answer = `正解は「${q.ans}」です。`;
+      const shown = run, at = run.i;
+      setTimeout(() => { const nb = $('[data-course-next]'); if (run === shown && run.i === at && view === 'course-quiz' && nb && !nb.hidden && !nb.disabled) nb.click(); }, 1900);
     } else if (q.num) {
       $('#numval').innerHTML = `<span>${esc(q.ans)}${esc(q.u || '')}</span>`;
       $('#numval').classList.remove('is-wrong');
@@ -1101,6 +1115,15 @@
       if (station) {
         st.course.completed[station.id] ||= day;
         if (C.subjects[route].exam) st.course.tries[station.id] = (st.course.tries[station.id] || 0) + 1;
+        r.elapsed = Math.min(Date.now() - (r.t0 || Date.now()), 3599000);
+        r.goal = r.items.reduce((sum, q) => sum + (q.col ? q.col.steps.length * 5000 + (q.col.point ? 5000 : 0) : 15000), 10000);
+        if (r.items.some((q) => q.col) && r.ok >= Math.ceil(r.items.length * .75)) {
+          const prev = st.course.best[station.id];
+          r.newBest = !!prev && r.elapsed < prev;
+          r.goalHit = r.elapsed <= r.goal;
+          if (!prev || r.elapsed < prev) st.course.best[station.id] = r.elapsed;
+          r.bestMs = st.course.best[station.id];
+        }
         if (r.ok >= Math.ceil(r.items.length * .75)) {
           st.course.passed[station.id] = true;
           const heianUnit = station.id === 'heian-kamakura-2' ? 'heian2'
@@ -1126,7 +1149,8 @@
       <div class="big-img">${img('h_wave', '', '')}</div><h2>${review ? '復習できたよ' : '駅にとうちゃく！'}</h2>
       <p>${esc(station?.title || courseOf(route).name)}</p>
       <div class="paper"><div class="metrics"><div><b>${r.ok} / ${r.items.length}</b><small>初回せいかい</small></div><div><b>★ ${r.ok}</b><small>今回の星</small></div>
-        ${mastered ? `<div><b>${mastered}問</b><small>身についた</small></div>` : ''}</div></div>
+        ${mastered ? `<div><b>${mastered}問</b><small>身についた</small></div>` : ''}</div>
+        ${r.goal && r.elapsed ? `<p class="time-line">⏱ タイム <b>${clock(r.elapsed)}</b>　もくひょう ${clock(r.goal)}　${r.goalHit ? '<b class="goal-ok">もくひょう たっせい！</b>' : ''}${r.bestMs ? `<br>ベスト ${clock(r.bestMs)}${r.newBest ? '　<b class="goal-ok">ベスト こうしん！</b>' : ''}` : ''}</p>` : ''}</div>
       ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
       <div class="acts">${next ? `<button class="go" data-course-more="${next.id}">もう一駅</button>` : ''}
         <button class="go y" data-course-exit>ここまで</button></div></div>`;

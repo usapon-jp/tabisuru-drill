@@ -737,7 +737,8 @@
   const allRoutes = Object.keys(routes);
   const clean = (saved) => {
     const value = saved && typeof saved === 'object' ? saved : {};
-    const result = { timeline: value.timeline === true, juniorTimeline: value.juniorTimeline === true, last: {}, completed: {}, passed: {}, knowledge: {}, active: {}, tries: {} };
+    const result = { timeline: value.timeline === true, juniorTimeline: value.juniorTimeline === true, last: {}, completed: {}, passed: {}, knowledge: {}, active: {}, tries: {}, best: {} };
+    for (const [k, n] of Object.entries(value.best || {})) if (Object.hasOwn(stations, k) && Number.isSafeInteger(n) && n > 0) result.best[k] = Math.min(n, 3599000);
     for (const [k, n] of Object.entries(value.tries || {})) if (Object.hasOwn(stations, k) && Number.isSafeInteger(n) && n > 0) result.tries[k] = Math.min(n, 999);
     for (const route of allRoutes) {
       if (stations[value.last?.[route]]?.route === route) result.last[route] = value.last[route];
