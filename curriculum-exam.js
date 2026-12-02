@@ -20,7 +20,7 @@
   const lcm = (a, b) => a / gcd(a, b) * b;
   const frac = (n, d) => { const g = gcd(n, d); n /= g; d /= g; return d === 1 ? String(n) : `${n}/${d}`; };
   const N = (q, n, h, e, extra = {}) => ({ q, n: String(n), h, e, ...extra });
-  const M = (q, right, w1, w2, h, e) => ({ q, c: [right, w1, w2], h, e });
+  const M = (q, right, w1, w2, h, e, extra = {}) => ({ q, c: [right, w1, w2], h, e, ...extra });
   const uniq = (right, ...wrongs) => {
     const out = [String(right)];
     for (const w of wrongs) if (!out.includes(String(w))) out.push(String(w));
@@ -28,7 +28,73 @@
     while (out.length < 3) { const v = String(Number(right) + k * 10); if (!out.includes(v)) out.push(v); k++; }
     return out.slice(0, 3);
   };
-  const MC = (q, right, wrongs, h, e) => { const [a, b, c] = uniq(right, ...wrongs); return M(q, a, b, c, h, e); };
+  const MC = (q, right, wrongs, h, e, extra) => { const [a, b, c] = uniq(right, ...wrongs); return M(q, a, b, c, h, e, extra); };
+
+
+  // ---- 図（SVG） ----
+  const INK = '#5b4333', FILL = '#fbe4a9', WALL = '#b9a58a', GRID = '#e6d3b6';
+  const svg = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="13" fill="${INK}" aria-hidden="true">${inner}</svg>`;
+  const txt = (x, y, t, anchor = 'middle', extra = '') => `<text x="${x}" y="${y}" text-anchor="${anchor}" ${extra}>${t}</text>`;
+  const pt = (cx, cy, r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy - r * Math.sin(deg * Math.PI / 180)];
+  const sector = (cx, cy, r, a0, span, fill = FILL) => {
+    if (span >= 360) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="1.5"/>`;
+    const [x0, y0] = pt(cx, cy, r, a0), [x1, y1] = pt(cx, cy, r, a0 + span);
+    return `<path d="M${cx} ${cy} L${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${span > 180 ? 1 : 0} 0 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${fill}" stroke="${INK}" stroke-width="1.5"/>`;
+  };
+  const rectFig = (a, b) => {
+    const k = Math.min(180 / b, 100 / a), w = b * k, h = a * k, x = 66, y = 14;
+    return svg(260, h + 44, `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${FILL}" stroke="${INK}" stroke-width="1.5"/>${txt(x + w / 2, y + h + 20, `よこ ${b}m`)}${txt(x - 6, y + h / 2 + 4, `たて ${a}m`, 'end')}`);
+  };
+  const lFig = (W, H, w, h) => {
+    const k = Math.min(190 / W, 110 / H), X = 40, Y = 14, pw = W * k, ph = H * k, nw = w * k, nh = h * k;
+    return svg(280, ph + 46, `<path d="M${X} ${Y} H${X + pw - nw} V${Y + nh} H${X + pw} V${Y + ph} H${X} Z" fill="${FILL}" stroke="${INK}" stroke-width="1.5"/>
+      ${txt(X + pw / 2, Y + ph + 20, `${W}m`)}${txt(X - 6, Y + ph / 2 + 4, `${H}m`, 'end')}
+      ${txt(X + pw - nw / 2, Y - 3, `${w}m`)}${txt(X + pw + 6, Y + nh / 2 + 4, `${h}m`, 'start')}
+      <path d="M${X + pw - nw} ${Y} H${X + pw} V${Y + nh}" fill="none" stroke="${INK}" stroke-dasharray="4 3"/>`);
+  };
+  const circleFig = (r, kind) => {
+    const R = 60, cx = 130, cy = 80;
+    const body = kind === 'half' ? sector(cx, cy, R, 0, 180) : kind === 'quarter' ? sector(cx - 30, cy + 25, R, 0, 90) : sector(cx, cy, R, 0, 360);
+    const ox = kind === 'quarter' ? cx - 30 : cx, oy = kind === 'quarter' ? cy + 25 : cy;
+    return svg(260, 170, `${body}<line x1="${ox}" y1="${oy}" x2="${ox + R}" y2="${oy}" stroke="${INK}" stroke-width="1.5"/><circle cx="${ox}" cy="${oy}" r="2.5"/>${txt(ox + R / 2, oy + 16, `半径 ${r}cm`)}`);
+  };
+  const sectorFig = (r, deg) => {
+    const R = 66, cx = 100, cy = 90;
+    const [x1, y1] = pt(cx, cy, R, deg);
+    return svg(260, 170, `${sector(cx, cy, R, 0, deg)}<circle cx="${cx}" cy="${cy}" r="2.5"/>${txt(cx + R / 2, cy + 16, `半径 ${r}cm`)}${txt(cx + 30, cy - 12, `${deg}°`, 'start')}<line x1="${cx}" y1="${cy}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${INK}" stroke-width="1.5"/>`);
+  };
+  const dogFig = (R, ww, wrap) => {
+    const k = 78 / R, ow = ww * k, oh = Math.min(R, 6) * k * 0.55, Rk = R * k, cx = 130, cy = 95;
+    const X1 = cx + ow / 2, Y1 = cy + oh / 2, X0 = cx - ow / 2, Y0 = cy - oh / 2;
+    let body = sector(X1, Y1, Rk, 180, 270, '#d9ecc8');
+    if (wrap) body += sector(X0, Y1, (R - ww) * k, 90, 90, '#cfe0f2');
+    return svg(260, 200, `${body}<rect x="${X0}" y="${Y0}" width="${ow}" height="${oh}" fill="${WALL}" stroke="${INK}" stroke-width="1.5"/>${txt(cx, cy + 4, 'かべ')}
+      <circle cx="${X1}" cy="${Y1}" r="3.5" fill="#b3563f"/>${txt(X1 + 8, Y1 + 15, '犬', 'start')}
+      ${txt(cx, Y1 + 28, `かべ ${ww}m`, 'middle', 'font-size="11"')}${txt(X1 + Rk * 0.35, Y1 + Rk * 0.55, `ひも ${R}m`, 'middle', 'font-size="11"')}`);
+  };
+  const histFig = (counts, labels, unitName = '人') => {
+    const W = 300, H = 190, L = 34, B = 150, top = 24, n = counts.length, bw = (W - L - 10) / n, maxC = Math.max(...counts) + 1, yk = (B - top) / maxC;
+    let g = '';
+    for (let v = 0; v <= maxC; v++) g += `<line x1="${L}" x2="${W - 6}" y1="${B - v * yk}" y2="${B - v * yk}" stroke="${GRID}"/>${txt(L - 6, B - v * yk + 4, v, 'end', 'font-size="11"')}`;
+    counts.forEach((c, i) => { g += `<rect x="${L + i * bw}" y="${B - c * yk}" width="${bw}" height="${c * yk}" fill="${FILL}" stroke="${INK}" stroke-width="1.3"/>`; });
+    labels.forEach((l, i) => { g += txt(L + i * bw + bw / 2, B + 16, l, 'middle', 'font-size="10"'); });
+    return svg(W, H + 10, `${g}${txt(L + 4, top - 12, `(${unitName})`, 'start', 'font-size="10"')}${txt(W - 4, B + 32, '(回)', 'end', 'font-size="10"')}<line x1="${L}" y1="${top}" x2="${L}" y2="${B}" stroke="${INK}"/><line x1="${L}" y1="${B}" x2="${W - 6}" y2="${B}" stroke="${INK}"/>`);
+  };
+  const plot = (ox, oy, kind, label) => {
+    const w = 70, h = 70;
+    const ys = { line: [[0, 0], [1, 0.9]], curve: null, jump: [[0, 0.35], [1, 1]], flat: [[0, 0], [0.4, 0.6], [1, 0.6]] }[kind];
+    let path;
+    if (kind === 'curve') path = `M${ox} ${oy + h} Q${ox + w * 0.25} ${oy + h * 0.2} ${ox + w} ${oy + h * 0.1}`;
+    else path = 'M' + ys.map(([x, y]) => `${ox + x * w} ${oy + h - y * h}`).join(' L');
+    return `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="${oy + h}" stroke="${INK}"/><line x1="${ox}" y1="${oy + h}" x2="${ox + w + 6}" y2="${oy + h}" stroke="${INK}"/><path d="${path}" fill="none" stroke="#b3563f" stroke-width="2.5"/>${txt(ox + w / 2, oy + h + 18, label, 'middle', 'font-weight="bold"')}${txt(ox + 4, oy - 4, '深さ', 'start', 'font-size="10"')}${txt(ox + w + 6, oy + h + 12, '時間', 'end', 'font-size="10"')}`;
+  };
+  const lineFig = (k, maxX, unit) => {
+    const L = 40, B = 140, top = 14, W = 280, xk = (W - L - 14) / maxX, maxY = k * maxX, yk = (B - top) / (maxY * 1.05);
+    let g = '';
+    for (let i = 0; i <= 5; i++) { const v = maxY * i / 5; g += `<line x1="${L}" x2="${W - 10}" y1="${B - v * yk}" y2="${B - v * yk}" stroke="${GRID}"/>${txt(L - 5, B - v * yk + 4, fmt(v), 'end', 'font-size="10"')}`; }
+    for (let i = 0; i <= 5; i++) g += txt(L + (maxX * i / 5) * xk, B + 15, fmt(maxX * i / 5), 'middle', 'font-size="10"');
+    return svg(W, 170, `${g}<line x1="${L}" y1="${top}" x2="${L}" y2="${B}" stroke="${INK}"/><line x1="${L}" y1="${B}" x2="${W - 10}" y2="${B}" stroke="${INK}"/><path d="M${L} ${B} L${L + maxX * xk} ${B - maxY * yk}" stroke="#b3563f" stroke-width="2.5" fill="none"/>${txt(L - 5, top - 3, `(${unit})`, 'end', 'font-size="10"')}${txt(W - 8, B + 30, '(分)', 'end', 'font-size="10"')}`);
+  };
 
   // ---------- 算数 ----------
   const math = [];
@@ -260,6 +326,108 @@
   ]);
 
   // 受験ふう応用
+
+  unit('shape', '図形と面積（図を見て）', '図を見て、面積を段階ごとに求めます。長方形→円→おうぎ形→ひもで動ける範囲へ。', [
+    ['長方形とL字の面積', (r) => {
+      const a = R(r, 3, 8), b = R(r, a + 1, 12), W = R(r, 6, 12), H = R(r, 5, 9), w = R(r, 2, W - 3), h = R(r, 2, H - 2);
+      return [
+        N(`この長方形の面積は？（㎡）`, a * b, 'たて×よこ。', `${a}×${b}＝${a * b}㎡です。`, { svg: rectFig(a, b), alt: `たて${a}m、よこ${b}mの長方形` }),
+        N(`この長方形の周りの長さは？（m）`, (a + b) * 2, '(たて＋よこ)×2。', `(${a}＋${b})×2＝${(a + b) * 2}mです。`, { svg: rectFig(a, b), alt: `たて${a}m、よこ${b}mの長方形` }),
+        N(`大きな長方形（${W}m×${H}m）から、かどの${w}m×${h}mを取った形。取った部分の面積は？（㎡）`, w * h, '取った部分もたて×よこ。', `${w}×${h}＝${w * h}㎡です。`, { svg: lFig(W, H, w, h), alt: `L字の図形` }),
+        N(`上の図形の面積は？（㎡）`, W * H - w * h, '大きい長方形の面積から、取った部分をひく。', `${W}×${H}－${w}×${h}＝${W * H - w * h}㎡です。`, { svg: lFig(W, H, w, h), alt: `L字の図形` })
+      ];
+    }],
+    ['円と半円（円周率3.14）', (r) => {
+      const rr = pick(r, [2, 4, 5, 10]), r2 = pick(r, [2, 4, 6, 10]);
+      return [
+        N(`半径${rr}cmの円の面積は？（cm²、円周率3.14）`, fmt(3.14 * rr * rr), '半径×半径×3.14。', `${rr}×${rr}×3.14＝${fmt(3.14 * rr * rr)}cm²です。`, { svg: circleFig(rr, 'full'), alt: '円' }),
+        N(`半径${rr}cmの円の円周は？（cm、円周率3.14）`, fmt(3.14 * rr * 2), '直径×3.14。直径は半径の2倍。', `${rr * 2}×3.14＝${fmt(3.14 * rr * 2)}cmです。`, { svg: circleFig(rr, 'full'), alt: '円' }),
+        N(`半径${r2}cmの半円の面積は？（cm²）`, fmt(3.14 * r2 * r2 / 2), '円の面積を2でわる。', `${r2}×${r2}×3.14÷2＝${fmt(3.14 * r2 * r2 / 2)}cm²です。`, { svg: circleFig(r2, 'half'), alt: '半円' }),
+        N(`半径${r2}cmの4分の1の円の面積は？（cm²）`, fmt(3.14 * r2 * r2 / 4), '円の面積を4でわる。', `${r2}×${r2}×3.14÷4＝${fmt(3.14 * r2 * r2 / 4)}cm²です。`, { svg: circleFig(r2, 'quarter'), alt: '4分の1の円' })
+      ];
+    }],
+    ['おうぎ形', (r) => {
+      const rr = pick(r, [2, 4, 6, 10]), [deg, fr] = pick(r, [[90, '1/4'], [180, '1/2'], [270, '3/4'], [60, '1/6'], [120, '1/3']]);
+      const [d2, f2] = pick(r, [[90, 4], [180, 2], [60, 6], [120, 3]]);
+      return [
+        N(`中心角${deg}°は、円全体（360°）の何分の何？（分数で）`, fr, `${deg}÷360 を約分しよう。`, `${deg}÷360＝${fr}です。`, { frac: true, svg: sectorFig(rr, deg), alt: `中心角${deg}度のおうぎ形` }),
+        N(`この円全体の面積は？（半径${rr}cm、円周率3.14）`, fmt(3.14 * rr * rr), '半径×半径×3.14。', `${rr}×${rr}×3.14＝${fmt(3.14 * rr * rr)}です。`, { svg: sectorFig(rr, deg), alt: `中心角${deg}度のおうぎ形` }),
+        N(`このおうぎ形の面積は？（cm²）`, fmt(3.14 * rr * rr * deg / 360), '円の面積×(中心角÷360)。', `${fmt(3.14 * rr * rr)}×${fr}＝${fmt(3.14 * rr * rr * deg / 360)}cm²です。`, { svg: sectorFig(rr, deg), alt: `中心角${deg}度のおうぎ形` }),
+        N(`半径${rr}cm、中心角${d2}°のおうぎ形の面積は？（cm²）`, fmt(3.14 * rr * rr / f2), `円の面積を${f2}でわる。`, `${rr}×${rr}×3.14÷${f2}＝${fmt(3.14 * rr * rr / f2)}cm²です。`, { svg: sectorFig(rr, d2), alt: `中心角${d2}度のおうぎ形` })
+      ];
+    }],
+    ['犬のひも①（3/4円）', (r) => {
+      const R_ = pick(r, [4, 6, 8, 10]), ww = R(r, 2, R_ - 1);
+      return [
+        N(`長さ${R_}mのひもで犬をかべの角につなぐ。かべの中には入れないので、動ける円は何分の何？（分数で）`, '3/4', 'かべの角は90°。のこりは270°。', '360°－90°＝270°で、円の3/4です。', { frac: true, svg: dogFig(R_, ww, false), alt: 'かべの角につながれた犬' }),
+        N(`半径${R_}mの円の面積は？（㎡、円周率3.14）`, fmt(3.14 * R_ * R_), '半径×半径×3.14。', `${R_}×${R_}×3.14＝${fmt(3.14 * R_ * R_)}㎡です。`, { svg: dogFig(R_, ww, false), alt: 'かべの角につながれた犬' }),
+        N(`その3/4、つまり犬が動ける範囲の面積は？（㎡）`, fmt(3.14 * R_ * R_ * 3 / 4), '円の面積×3/4。', `${fmt(3.14 * R_ * R_)}×3/4＝${fmt(3.14 * R_ * R_ * 3 / 4)}㎡です。`, { svg: dogFig(R_, ww, false), alt: 'かべの角につながれた犬' })
+      ];
+    }],
+    ['犬のひも②（まわりこむ）', (r) => {
+      const R_ = pick(r, [6, 8, 10]), extra = pick(r, [2, 4]), ww = R_ - extra;
+      return [
+        N(`ひも${R_}mで、かべ（${ww}m）にそって進むとかべのはしにつく。そこからのこりのひもは何m？`, extra, 'ひもの長さ－かべの長さ。', `${R_}－${ww}＝${extra}mです。`, { svg: dogFig(R_, ww, true), alt: 'かべをまわりこむ犬' }),
+        N(`はしでのこり${extra}mのひもが、4分の1の円を回る。その面積は？（㎡、円周率3.14）`, fmt(3.14 * extra * extra / 4), '半径×半径×3.14÷4。', `${extra}×${extra}×3.14÷4＝${fmt(3.14 * extra * extra / 4)}㎡です。`, { svg: dogFig(R_, ww, true), alt: 'かべをまわりこむ犬' }),
+        N(`もとの3/4円（半径${R_}m）の面積は？（㎡）`, fmt(3.14 * R_ * R_ * 3 / 4), '半径×半径×3.14×3/4。', `${R_}×${R_}×3.14×3/4＝${fmt(3.14 * R_ * R_ * 3 / 4)}㎡です。`, { svg: dogFig(R_, ww, true), alt: 'かべをまわりこむ犬' }),
+        N(`犬が動ける範囲のぜんぶの面積は？（㎡）`, fmt(3.14 * R_ * R_ * 3 / 4 + 3.14 * extra * extra / 4), '3/4円の面積と、4分の1円の面積を足す。', `${fmt(3.14 * R_ * R_ * 3 / 4)}＋${fmt(3.14 * extra * extra / 4)}＝${fmt(3.14 * R_ * R_ * 3 / 4 + 3.14 * extra * extra / 4)}㎡です。`, { svg: dogFig(R_, ww, true), alt: 'かべをまわりこむ犬' })
+      ];
+    }]
+  ]);
+
+  unit('graph', 'グラフを読む・選ぶ', '棒グラフ（柱状グラフ）を読んで、人数や割合を出します。グラフの形を選ぶ問題もあります。', [
+    ['柱状グラフの読みとり', (r) => {
+      const counts = [R(r, 1, 3), R(r, 3, 5), R(r, 5, 8), R(r, 3, 6), R(r, 1, 3)], labels = ['5', '10', '15', '20', '25'];
+      const total = counts.reduce((a, b) => a + b, 0), mx = Math.max(...counts), figure = histFig(counts, ['5〜', '10〜', '15〜', '20〜', '25〜'], '人');
+      const over = counts[3] + counts[4];
+      return [
+        N('グラフの「15〜」（15回以上20回未満）の人数は？', counts[2], '棒の高さを、左のめもりで読もう。', `${counts[2]}人です。`, { svg: figure, alt: '回数の柱状グラフ' }),
+        N('全員で何人？', total, '5本の棒の高さを全部足す。', `${counts.join('＋')}＝${total}人です。`, { svg: figure, alt: '回数の柱状グラフ' }),
+        N('20回以上（20〜と25〜）の人は何人？', over, '右の2本を足す。', `${counts[3]}＋${counts[4]}＝${over}人です。`, { svg: figure, alt: '回数の柱状グラフ' }),
+        N(`20回以上の人は全体の何％？（四捨五入して整数で）`, Math.round(over / total * 100), '人数÷全体×100。', `${over}÷${total}×100＝${fmt(over / total * 100)}で、約${Math.round(over / total * 100)}％です。`, { svg: figure, alt: '回数の柱状グラフ' })
+      ];
+    }],
+    ['中央値と最大・最小', (r) => {
+      const counts = [R(r, 1, 3), R(r, 2, 5), R(r, 4, 8), R(r, 3, 6), R(r, 1, 3)], labels = ['5〜10回', '10〜15回', '15〜20回', '20〜25回', '25〜30回'];
+      const total = counts.reduce((a, b) => a + b, 0), figure = histFig(counts, ['5〜', '10〜', '15〜', '20〜', '25〜'], '人');
+      let acc = 0, mid = 0;
+      const target = Math.ceil(total / 2);
+      counts.forEach((c, i) => { if (acc < target && acc + c >= target) mid = i; acc += c; });
+      const top = counts.indexOf(Math.max(...counts));
+      return [
+        N('全員で何人？', total, '棒の高さを全部足す。', `${counts.join('＋')}＝${total}人です。`, { svg: figure, alt: '回数の柱状グラフ' }),
+        N(`少ない方から数えて、まん中の人は何番目？（人数が${total}人）`, target, `${total}÷2を切り上げ、または(${total}＋1)÷2。`, `まん中は${target}番目です。`, { svg: figure, alt: '回数の柱状グラフ' }),
+        MC('そのまん中の人（中央値の人）がいる階級は？', labels[mid], [labels[(mid + 1) % 5], labels[(mid + 4) % 5]], '少ない階級から人数を足していこう。', `${target}番目の人は${labels[mid]}の階級です。`, { svg: figure, alt: '回数の柱状グラフ' }),
+        MC('いちばん人数が多い階級は？', labels[top], [labels[(top + 2) % 5], labels[(top + 3) % 5]], '棒がいちばん高いところ。', `${labels[top]}の階級が${counts[top]}人でいちばん多いです。`, { svg: figure, alt: '回数の柱状グラフ' })
+      ];
+    }],
+    ['グラフの形を選ぶ（水そう）', (r) => {
+      const order = shuf(r, ['line', 'curve', 'jump']), names = ['ア', 'イ', 'ウ'];
+      const figure = svg(300, 130, order.map((kind, i) => plot(20 + i * 98, 14, kind, names[i])).join(''));
+      const right = names[order.indexOf('line')], jump = names[order.indexOf('jump')], curve = names[order.indexOf('curve')];
+      return [
+        MC('水そうに、一定の速さで水を入れる。時間(x)と水の深さ(y)のグラフはどれ？', right, [curve, jump], '時間が2倍になると、深さも2倍になるよ。0からはじまる直線。', '一定の速さで入れると、深さは時間に比例します。原点を通る右上がりの直線です。', { svg: figure, alt: 'ア、イ、ウの3つのグラフ' }),
+        MC('「水を入れはじめたとき、すでに水が少し入っている」ときのグラフは？', jump, [right, curve], 'はじめの深さが0ではないグラフを探そう。', 'はじめから水が入っていると、グラフは0より上から始まります。', { svg: figure, alt: 'ア、イ、ウの3つのグラフ' }),
+        MC('時間がたつほど、深さが増えにくくなるグラフは？', curve, [right, jump], '右にいくほど、ゆるやかになる曲線。', '曲線で、だんだんゆるやかになるグラフです。', { svg: figure, alt: 'ア、イ、ウの3つのグラフ' })
+      ];
+    }],
+    ['グラフから時間を出す', (r) => {
+      const combos = [];
+      for (const k of [0.2, 0.25, 0.3, 0.4, 0.5]) for (const depth of [40, 50, 60, 80, 100]) for (const p of [0.5, 0.6, 0.7, 0.8]) {
+        const target = depth * p, time = target / k;
+        if (Math.abs(time - Math.round(time)) < 1e-9 && time > 20 && time < 300) combos.push([k, depth, p, target, Math.round(time)]);
+      }
+      const [k, depth, p, target, time] = pick(r, combos);
+      const figure = lineFig(k, 50, 'cm');
+      return [
+        N(`毎分${fmt(k)}cmの深さで水がたまる（グラフ）。10分では何cm？`, fmt(k * 10), '1分の深さ×10分。', `${fmt(k)}×10＝${fmt(k * 10)}cmです。`, { svg: figure, alt: '水の深さのグラフ' }),
+        N(`深さ${depth}cmのプールの${Math.round(p * 10)}割まで入れたい。何cm？`, fmt(target), '深さ×割合。', `${depth}×${p}＝${fmt(target)}cmです。`),
+        N(`毎分${fmt(k)}cmで${fmt(target)}cmたまるのに何分かかる？`, time, '深さ÷1分の深さ。', `${fmt(target)}÷${fmt(k)}＝${time}分です。`),
+        N(`${time}分は、何時間何分？「時間」の数だけ答えよう。`, Math.floor(time / 60), '60分で1時間。', `${time}÷60＝${Math.floor(time / 60)}あまり${time % 60}。${Math.floor(time / 60)}時間${time % 60}分です。`)
+      ];
+    }]
+  ]);
+
   unit('apply1', '応用① がい数・平均', '過去問に出る形を、手順ごとに分けて練習します。', [
     ['がい数', (r) => {
       const n = R(r, 2000, 9800), n5 = R(r, 12000, 98000) + R(r, 1, 99), h = R(r, 21, 79), t = R(r, 120, 820);

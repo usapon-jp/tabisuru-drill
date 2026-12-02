@@ -746,7 +746,7 @@
     run.position = q.diagram ? { order: shuffle(D.diagrams[q.diagram].tiles.map(([id]) => id)), placed: {}, fixed: [], wrong: [], selected: '' } : null;
     const count = run.items.length;
     const intro = !review && run.i === 0 ? station.intro : '';
-    const illustration = q.img ? `<img class="course-q-image" src="${esc(q.img)}" alt="${esc(q.imgAlt || '')}">` : (D.hints[q.figure] || '');
+    const illustration = q.svg ? `<div class="course-q-figure" role="img" aria-label="${esc(q.alt || '図')}">${q.svg}</div>` : q.img ? `<img class="course-q-image" src="${esc(q.img)}" alt="${esc(q.imgAlt || '')}">` : (D.hints[q.figure] || '');
     const tip = !q.exam && (q.concept || (!review && !station.items.includes(q.id))) ? '<span class="recall-chip">思い出そう</span>' : '';
     main.innerHTML = `${header(subject.s, `${subject.icon} ${subject.name}`, 'home', '', '', true)}
       <div class="course-quiz">

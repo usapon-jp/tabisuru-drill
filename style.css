@@ -617,10 +617,11 @@ dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 
 .pill .tx small{display:block;font-size:.7rem;font-weight:700}
 .exam-note{margin:0 4px 6px;font-size:.85rem;line-height:1.55;color:#5b4228}
 .num-entry{margin:0}
-.num-display{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;border:2px solid #7a5a3c;border-radius:18px;background:#fffdf6;font-size:2rem;font-weight:900;letter-spacing:.08em;margin:0 0 8px}
+.num-display{min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px;border:2px solid #7a5a3c;border-radius:18px;background:#fffdf6;font-size:2rem;font-weight:900;letter-spacing:.08em;margin:0 0 8px}
 .num-display.is-wrong{background:#f6d3cb;border-color:#b3563f}
 .num-display.is-right{background:#e7efd5;border-color:#557047}
 .num-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.num-key{min-height:50px;border:2px solid #7a5a3c;border-radius:16px;background:#fbe4a9;font-size:1.5rem;font-weight:900;box-shadow:0 3px 0 #d9bf9a}
+.num-key{min-height:44px;border:2px solid #7a5a3c;border-radius:16px;background:#fbe4a9;font-size:1.5rem;font-weight:900;box-shadow:0 3px 0 #d9bf9a}
 .num-key:active{transform:translateY(3px);box-shadow:none}
 .num-key:disabled{opacity:.5}
+.course-q-figure{margin:0 auto 6px;max-width:300px}.course-q-figure svg{display:block;margin:0 auto}
