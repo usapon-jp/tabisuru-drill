@@ -100,8 +100,72 @@
   const math = [];
   const unit = (slug, title, intro, stations) => math.push({ slug, title, intro, stations });
 
-  // 筆算ドリル① たし算・ひき算
-  unit('hissan-add', '筆算ドリル① たし算・ひき算', '筆算の数字を、一つずつ順番に入れていこう。どこでまちがえたかが分かるよ。', [
+
+  // ---- 計算ドリル（式だけを見て、答えをどんどん入力） ----
+  const D = (q, n, e) => N(q, n, '', e, { drill: true });
+  const mk = {
+    addsub: (r) => {
+      const out = [];
+      for (let i = 0; i < 5; i++) { const a = R(r, 120, i < 2 ? 899 : 9899), b = R(r, 110, i < 2 ? 899 : 4899); out.push(D(`${a}＋${b} ＝`, a + b, `${a}＋${b}＝${a + b}`)); }
+      for (let i = 0; i < 5; i++) { const a = R(r, 1200, 9800), b = R(r, 130, a - 100 > 4900 ? 4900 : a - 100); out.push(D(`${a}－${b} ＝`, a - b, `${a}－${b}＝${a - b}`)); }
+      return shuf(r, out);
+    },
+    mul: (r) => {
+      const out = [];
+      for (let i = 0; i < 4; i++) { const a = R(r, 12, 98), b = R(r, 12, 89); out.push(D(`${a}×${b} ＝`, a * b, `${a}×${b}＝${a * b}`)); }
+      for (let i = 0; i < 4; i++) { const a = R(r, 120, 987), b = R(r, 12, 89); out.push(D(`${a}×${b} ＝`, a * b, `${a}×${b}＝${a * b}`)); }
+      for (let i = 0; i < 2; i++) { const a = R(r, 120, 987), b = R(r, 3, 9); out.push(D(`${a}×${b} ＝`, a * b, `${a}×${b}＝${a * b}`)); }
+      return shuf(r, out);
+    },
+    div: (r) => {
+      const out = [];
+      for (let i = 0; i < 4; i++) { const d = R(r, 3, 9), q = R(r, 12, Math.floor(99 / d) + 8); out.push(D(`${d * q}÷${d} ＝`, q, `${d * q}÷${d}＝${q}`)); }
+      for (let i = 0; i < 4; i++) { const d = R(r, 12, 39), q = R(r, 12, 39); out.push(D(`${d * q}÷${d} ＝`, q, `${d * q}÷${d}＝${q}`)); }
+      for (let i = 0; i < 2; i++) { const d = R(r, 3, 9), q = R(r, 110, 399); out.push(D(`${d * q}÷${d} ＝`, q, `${d * q}÷${d}＝${q}`)); }
+      return shuf(r, out);
+    },
+    dec: (r) => {
+      const out = [];
+      for (let i = 0; i < 3; i++) { const a = R(r, 12, 99), b = R(r, 12, 99); out.push(i === 1 ? D(`${fmt(a / 10)}－${fmt(b / 10 > a / 10 ? 0.1 : b / 10)} ＝`, 0, '') : D(`${fmt(a / 10)}＋${fmt(b / 100)} ＝`, fmt(a / 10 + b / 100), `${fmt(a / 10)}＋${fmt(b / 100)}＝${fmt(a / 10 + b / 100)}`)); }
+      out.length = 0;
+      for (let i = 0; i < 3; i++) { const a = R(r, 12, 99), b = R(r, 12, 99); out.push(D(`${fmt(a / 10)}＋${fmt(b / 100)} ＝`, fmt(a / 10 + b / 100), `${fmt(a / 10)}＋${fmt(b / 100)}＝${fmt(a / 10 + b / 100)}`)); }
+      for (let i = 0; i < 3; i++) { const a = R(r, 12, 99), b = R(r, 2, 9); out.push(D(`${fmt(a / 10)}×${fmt(b / 10)} ＝`, fmt(a * b / 100), `${fmt(a / 10)}×${fmt(b / 10)}＝${fmt(a * b / 100)}`)); }
+      for (let i = 0; i < 4; i++) { const d = pick(r, [2, 4, 5, 8]), m = R(r, 3, 19); out.push(D(`${fmt(d * m / 10)}÷${fmt(d / 10)} ＝`, m, `${fmt(d * m / 10)}÷${fmt(d / 10)}＝${m}`)); }
+      return shuf(r, out);
+    },
+    frac: (r) => {
+      const dens = [2, 3, 4, 5, 6, 8, 9, 10, 12], out = [];
+      const f = () => { const b = pick(r, dens), a = R(r, 1, b - 1); return [a, b]; };
+      const show = (a, b) => `${a}/${b}`;
+      for (let i = 0; i < 3; i++) { const [a, b] = f(), [c, d] = f(); out.push(D(`${show(a, b)}＋${show(c, d)} ＝（約分して）`, frac(a * d + c * b, b * d), `通分して足し、約分します。答えは${frac(a * d + c * b, b * d)}`)); }
+      for (let i = 0; i < 2; i++) {
+        let [a, b] = f(), [c, d] = f();
+        if (a * d < c * b) [a, b, c, d] = [c, d, a, b];
+        if (a * d === c * b) { a = 1; b = 2; c = 1; d = 3; }
+        out.push(D(`${show(a, b)}－${show(c, d)} ＝（約分して）`, frac(a * d - c * b, b * d), `通分して引き、約分します。答えは${frac(a * d - c * b, b * d)}`));
+      }
+      for (let i = 0; i < 3; i++) { const [a, b] = f(), [c, d] = f(); out.push(D(`${show(a, b)}×${show(c, d)} ＝（約分して）`, frac(a * c, b * d), `分子どうし、分母どうしをかけて約分。答えは${frac(a * c, b * d)}`)); }
+      for (let i = 0; i < 2; i++) { const [a, b] = f(), [c, d] = f(); out.push(D(`${show(a, b)}÷${show(c, d)} ＝（約分して）`, frac(a * d, b * c), `わる数をひっくり返してかけます。答えは${frac(a * d, b * c)}`)); }
+      return shuf(r, out).map((it) => ({ ...it, frac: true }));
+    },
+    order: (r) => {
+      const out = [];
+      for (let i = 0; i < 2; i++) { const a = R(r, 10, 60), b = R(r, 2, 9), c = R(r, 2, 9); out.push(D(`${a}＋${b}×${c} ＝`, a + b * c, `かけ算を先に。${b}×${c}＝${b * c}、${a}＋${b * c}＝${a + b * c}`)); }
+      for (let i = 0; i < 2; i++) { const b = R(r, 2, 9), c = R(r, 2, 9), a = R(r, b * c + 3, b * c + 50); out.push(D(`${a}－${b}×${c} ＝`, a - b * c, `かけ算を先に。${b}×${c}＝${b * c}、${a}－${b * c}＝${a - b * c}`)); }
+      for (let i = 0; i < 2; i++) { const a = R(r, 3, 30), b = R(r, 3, 30), c = R(r, 2, 9); out.push(D(`(${a}＋${b})×${c} ＝`, (a + b) * c, `かっこの中が先。${a}＋${b}＝${a + b}、×${c}＝${(a + b) * c}`)); }
+      for (let i = 0; i < 2; i++) { const c = R(r, 2, 9), k = R(r, 3, 12), b = R(r, 5, 30), a = b + c * k; out.push(D(`(${a}－${b})÷${c} ＝`, k, `かっこの中が先。${a}－${b}＝${c * k}、÷${c}＝${k}`)); }
+      for (let i = 0; i < 2; i++) { const d = R(r, 2, 6), q = R(r, 2, 9), a = R(r, 20, 90), e = R(r, 2, 9); out.push(D(`${a}－${d * q}÷${d}＋${e} ＝`, a - q + e, `わり算が先。${d * q}÷${d}＝${q}、${a}－${q}＋${e}＝${a - q + e}`)); }
+      return shuf(r, out);
+    }
+  };
+  const mixMaker = (r) => [...mk.addsub(r).slice(0, 2), ...mk.mul(r).slice(0, 2), ...mk.div(r).slice(0, 2), ...mk.dec(r).slice(0, 1), ...mk.frac(r).slice(0, 2), ...mk.order(r).slice(0, 1)];
+  unit('drill', '計算ドリル（どんどん入力）', '式を見て、答えの数字をどんどん入力しよう。正解なら自動で次へ進むよ。', [
+    ['たし算・ひき算 10問', mk.addsub], ['かけ算 10問', mk.mul], ['わり算 10問', mk.div],
+    ['小数の計算 10問', mk.dec], ['分数の計算 10問', mk.frac], ['計算の順番 10問', mk.order], ['ぜんぶまぜて 10問', mixMaker]
+  ]);
+
+  // 筆算ステップ① たし算・ひき算
+  unit('hissan-add', '筆算ステップ① たし算・ひき算', '筆算のやり方を、1段ずつ確かめるコースです。やり方が分からないときに使ってね。', [
     ['くり上がりのたし算', (r) => {
       let a, b, c, d;
       do { a = R(r, 200, 899); b = R(r, 200, 899); } while (a % 10 + b % 10 < 10 || a % 100 + b % 100 < 100);
@@ -128,7 +192,7 @@
   ]);
 
   // 筆算ドリル② かけ算
-  unit('hissan-mul', '筆算ドリル② かけ算', 'かけ算の筆算を、部分ごとに分けて練習します。', [
+  unit('hissan-mul', '筆算ステップ② かけ算', 'かけ算の筆算を、部分ごとに分けて練習します。', [
     ['3けた×1けた', (r) => {
       const a = R(r, 120, 499), b = R(r, 3, 9), c = R(r, 150, 699), d = R(r, 3, 9);
       const carry = Math.floor((a % 10) * b / 10), t = Math.floor(a / 10) % 10;
@@ -161,7 +225,7 @@
   ]);
 
   // 筆算ドリル③ わり算
-  unit('hissan-div', '筆算ドリル③ わり算', 'わり算の筆算は「立てる・かける・ひく・おろす」。見当のつけ方から練習しよう。', [
+  unit('hissan-div', '筆算ステップ③ わり算', 'わり算の筆算は「立てる・かける・ひく・おろす」。見当のつけ方から練習しよう。', [
     ['2けた÷1けた', (r) => {
       const d = R(r, 3, 8), q = R(r, 11, Math.floor(99 / d)), a = d * q;
       const d2 = R(r, 4, 9), q2 = R(r, 12, 99 / d2 | 0), rem = R(r, 1, d2 - 1), a2 = d2 * q2 + rem;
@@ -186,7 +250,7 @@
   ]);
 
   // 筆算ドリル④ 小数・分数
-  unit('hissan-dec', '筆算ドリル④ 小数と分数', '小数点の位置と、約分・通分を、一つずつたしかめよう。', [
+  unit('hissan-dec', '筆算ステップ④ 小数と分数', '小数点の位置と、約分・通分を、一つずつたしかめよう。', [
     ['小数のかけ算', (r) => {
       const x = R(r, 2, 9), y = R(r, 2, 9), a = R(r, 12, 48), b = R(r, 3, 9), x2 = R(r, 12, 39), y2 = R(r, 3, 9);
       return [
