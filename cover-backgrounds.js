@@ -4,7 +4,15 @@
   const catalog = {
     snow: { name: '雪景色', image: 'home_hero_background.png', cost: 0 },
     garden: { name: '植物の国', image: 'home_hero_garden.jpg', cost: 2, stars: 50 },
-    moon: { name: '月と星の国', image: 'home_hero_moon.jpg', cost: 4, stars: 100 }
+    moon: { name: '月と星の国', image: 'home_hero_moon.jpg', cost: 4, stars: 100 },
+    observatory: { name: '星空の観測所', image: 'home_hero_observatory.jpg', cost: 3, stars: 150 },
+    castle_town: { name: '城下町', image: 'home_hero_castle_town.jpg', cost: 3, stars: 200 },
+    autumn_trail: { name: '紅葉の山道', image: 'home_hero_autumn_trail.jpg', cost: 4, stars: 250 },
+    cherry_walk: { name: '桜の並木', image: 'home_hero_cherry_walk.jpg', cost: 4, stars: 300 },
+    summer_festival: { name: '夏まつりの夜', image: 'home_hero_summer_festival.jpg', cost: 5, stars: 400 },
+    undersea: { name: '深海のさんぽ', image: 'home_hero_undersea.jpg', cost: 5, stars: 400 },
+    rice_terraces: { name: '棚田の里', image: 'home_hero_rice_terraces.jpg', cost: 4, stars: 250 },
+    rainbow_path: { name: '雨あがりの虹', image: 'home_hero_rainbow_path.jpg', cost: 4, stars: 300 }
   };
 
   const known = (key) => Object.hasOwn(catalog, key);
@@ -63,7 +71,7 @@
     const n = J.streak(profile, key);
     const left = ticketsLeft(wallet);
     const can = balance(wallet) >= ticketCost && left < 3;
-    return `<div class="streak-row"><strong>🔥 れんぞく ${n}日</strong><span>🛡 おまもり ${left}まい</span>
+    return `<div class="streak-row"><strong>🔥 れんぞく ${n}日</strong><span><img class="omamori-icon" src="img/omamori_ticket.png" alt="" width="64" height="64"> おまもり ${left}まい</span>
       <button class="tool" data-ticket-buy ${can ? '' : 'disabled'}>${ticketCost}コインで交換</button></div>
       <p class="streak-note">1日休んでも、おまもりが自動でつないでくれるよ（最大2日・3まいまで）</p>`;
   }
@@ -103,7 +111,7 @@
           <span>${option.name}</span><small>${id === wallet.selected ? '使用中' : owns(wallet, id) ? '交換ずみ' : option.stars ? `${option.cost}コイン / ★${option.stars}` : `${option.cost}コイン`}</small>
         </button>`).join('')}
       </div>
-      <p class="background-note">コインは、5分とく・正解10問ごと・復習・クエスト全達成で（1日3枚まで）。★を${catalog.garden.stars}こ／${catalog.moon.stars}こ集めると、コインなしで ひらくよ。</p>
+      <p class="background-note">コインは、5分とく・正解10問ごと・復習・クエスト全達成で（1日3枚まで）。背景に書いてある数の★を集めると、コインなしで ひらくよ。</p>
       <div class="acts"><button class="tool" data-close>もどる</button><button class="go" data-background-apply ${active || (!owned && !enough) ? 'disabled' : ''}>${action}</button></div>
     </div>`;
   }

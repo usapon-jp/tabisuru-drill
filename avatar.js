@@ -3,10 +3,16 @@
   const J = window.PD_JOURNEY;
   const looks = {
     plain: { name: 'いつもの埴輪', image: 'avatar_plain', place: 'はじまりの姿' },
-    sprout: { name: 'ふたばのぼうし', image: 'avatar_sprout', place: '植物の国', how: '理科の問題に10問正解する', science: 10 },
+    sprout: { name: 'ふたばのぼうし', image: 'avatar_sprout', place: '植物の国', how: '理科の問題に10問正解する', correct: ['sci', 10] },
     heian: { name: '十二単', image: 'avatar_heian', place: '平安の都', how: '「かな文字と宮廷の文学」の駅か「国風文化」をクリアする', junior: '「律令国家と貴族」をクリアする' },
     star: { name: '星あかりのぼうし', image: 'avatar_star', place: '5分クエスト', how: '好きな教科を5分といて、クエストシールを1枚集める' },
-    traveler: { name: '旅びとの笠', image: 'avatar_traveler', place: 'たびの手帳', how: 'トロフィー「たびの手帳」をもらう', trophy: 'visits' }
+    traveler: { name: '旅びとの笠', image: 'avatar_traveler', place: 'たびの手帳', how: 'トロフィー「たびの手帳」をもらう', trophy: 'visits', count: ['おとずれた日', '日'] },
+    lab_coat: { name: '理科の白衣', image: 'avatar_lab_coat', place: '理科の実験室', how: '理科の問題に30問正解する', correct: ['sci', 30] },
+    abacus_hat: { name: 'そろばん帽', image: 'avatar_abacus_hat', place: '算数の国', how: '算数の問題に20問正解する', correct: ['math', 20] },
+    brush_scroll: { name: '筆と巻物', image: 'avatar_brush_scroll', place: '国語の国', how: '国語の問題に20問正解する', correct: ['lang', 20] },
+    festival_happi: { name: 'お祭りのはっぴ', image: 'avatar_festival_happi', place: '夏まつり', how: 'トロフィー「クエストたんけん隊」をもらう', trophy: 'quests', count: ['クエストを全部達成した日', '日'] },
+    archaeologist: { name: '発掘探検服', image: 'avatar_archaeologist', place: '発掘の旅', how: 'トロフィー「歴史の案内人」をもらう', trophy: 'history', count: ['クリアした歴史の単元', 'つ'] },
+    raincoat: { name: '雨がっぱ', image: 'avatar_raincoat', place: '雨あがりの道', how: 'おまもりで、休んだ日の連続記録をつなぐ', rescue: 1 }
   };
   const scarves = { none: 'なし', red: 'あか', green: 'みどり' };
   const registrationScarf = 'red';
@@ -33,29 +39,38 @@
     avatar.earned.push(key);
     return key;
   }
-  // 問題idに依存せず、理科の正解数で解放する（sync で判定）。
+  // 問題idに依存せず、教科ごとの正解数で解放する（sync で判定）。
   const correct = () => '';
   const passed = (avatar, unitId) => heianUnits.has(unitId) ? unlock(avatar, 'heian') : '';
   const souvenirs = Object.entries(looks).filter(([key]) => key !== 'plain');
   const collection = (avatar) => ({ owned: avatar.earned.length, total: souvenirs.length });
+  const rescued = (profile) => (profile.cover?.used || []).length;
   function sync(profile) {
     const unlocked = [];
     if (!owns(profile.avatar, 'star') && J.earnedStudySeal(profile)) unlocked.push(unlock(profile.avatar, 'star'));
-    if (!owns(profile.avatar, 'sprout') && J.sciCorrect(profile) >= looks.sprout.science) unlocked.push(unlock(profile.avatar, 'sprout'));
     for (const [key, look] of souvenirs) {
-      if (look.trophy && !owns(profile.avatar, key) && J.trophy(profile, look.trophy).earned) unlocked.push(unlock(profile.avatar, key));
+      if (owns(profile.avatar, key)) continue;
+      if ((look.trophy && J.trophy(profile, look.trophy).earned) ||
+        (look.correct && J.subjectCorrect(profile, look.correct[0]) >= look.correct[1]) ||
+        (look.rescue && rescued(profile) >= look.rescue)) unlocked.push(unlock(profile.avatar, key));
     }
     return unlocked.filter(Boolean);
   }
   const trophyLinks = (avatar) => Object.fromEntries(souvenirs.filter(([, look]) => look.trophy)
     .map(([key, look]) => [look.trophy, { key, name: owns(avatar, key) ? `${look.name}を着てみる` : 'おみやげを見る' }]));
   function hint(profile, key) {
-    if (key === 'sprout') return `理科の正解 ${Math.min(looks.sprout.science, J.sciCorrect(profile))}/${looks.sprout.science}問`;
+    const look = looks[key];
     if (key === 'star') return `きょうは ${J.studyMinutes(profile, J.dayKey(new Date()))}/5分`;
-    if (looks[key].trophy) {
-      const trophy = J.trophy(profile, looks[key].trophy);
-      return `おとずれた日 ${Math.min(trophy.goal, trophy.progress)}/${trophy.goal}日`;
+    if (look.correct) {
+      const [subject, goal] = look.correct;
+      return `${{ sci: '理科', math: '算数', lang: '国語' }[subject]}の正解 ${Math.min(goal, J.subjectCorrect(profile, subject))}/${goal}問`;
     }
+    if (look.trophy) {
+      const trophy = J.trophy(profile, look.trophy);
+      const [label, unit] = look.count;
+      return `${label} ${Math.min(trophy.goal, trophy.progress)}/${trophy.goal}${unit}`;
+    }
+    if (look.rescue) return `おまもりを使った日 ${Math.min(look.rescue, rescued(profile))}/${look.rescue}日`;
     return '';
   }
 
@@ -70,6 +85,7 @@
     const look = looks[outfit];
     const owned = owns(profile.avatar, outfit);
     const requirement = profile.grade === 'j' && look.junior ? look.junior : look.how;
+    const how = requirement ? `${requirement}ともらえるよ` : '手に入れ方は準備中';
     const count = collection(profile.avatar);
     const remaining = count.total - count.owned;
     const progress = owned ? '' : hint(profile, outfit);
@@ -79,7 +95,7 @@
       <div class="outfit-preview">${portrait(draft, '', 'portrait-large', !owned)}</div>
       <p class="outfit-selected" aria-live="polite">
         <strong>${owned ? look.name : 'まだ見つけていないおみやげ'}</strong>
-        <small>${owned ? look.place : `${requirement}ともらえるよ`}</small>
+        <small>${owned ? look.place : how}</small>
         ${progress ? `<small class="outfit-progress">${progress}</small>` : ''}
       </p>
       <div class="outfit-options" role="group" aria-label="たびのおみやげ">

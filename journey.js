@@ -7,7 +7,7 @@
     const [, month, date] = key.split('-');
     return `${Number(month)}月${Number(date)}日`;
   };
-  const empty = { visits: 0, rounds: 0, studyMs: 0, answered: 0, correct: 0, science: 0, perfect: 0, review: 0, sci: 0 };
+  const empty = { visits: 0, rounds: 0, studyMs: 0, answered: 0, correct: 0, science: 0, perfect: 0, review: 0, sci: 0, math: 0, lang: 0 };
   const count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
   function clean(value) {
     return Object.fromEntries(Object.entries(value || {}).filter(([key, day]) => (
@@ -106,13 +106,15 @@
     }
     return true;
   }
-  function answer(profile, key, correct, isScience) {
+  // 教科ごとの正解数は 理科(sci)・算数(math)・国語(lang) だけ数える
+  function answer(profile, key, correct, subject) {
     visit(profile, key);
     const day = profile.journey[key];
     day.answered++;
-    if (correct) { day.correct++; if (isScience) day.sci++; }
+    if (correct) { day.correct++; if (['sci', 'math', 'lang'].includes(subject)) day[subject]++; }
   }
-  const sciCorrect = (profile) => Object.values(profile.journey).reduce((sum, day) => sum + day.sci, 0);
+  const subjectCorrect = (profile, subject) => Object.values(profile.journey).reduce((sum, day) => sum + day[subject], 0);
+  const sciCorrect = (profile) => subjectCorrect(profile, 'sci');
   function record(profile, key, run) {
     visit(profile, key);
     const day = profile.journey[key];
@@ -151,7 +153,7 @@
       const day = profile.journey[date] || empty;
       const quest = hasSeal(day);
       const status = (profile.cover?.used || []).includes(date) ? 'おまもりでつないだ日' : quest ? '5分のシールを獲得' : day.answered ? 'ドリルをといた日' : day.visits ? 'おとずれた日' : '';
-      cells.push(`<button data-journey-day="${date}" aria-label="${dayName(date)}${status ? ' ' + status : ''}" aria-pressed="${date === selected}" ${date > key ? 'disabled' : ''}>${i}<small aria-hidden="true">${(profile.cover?.used || []).includes(date) ? '🛡' : quest ? '★' : day.answered ? '✿' : day.visits ? '🍃' : ''}</small></button>`);
+      cells.push(`<button data-journey-day="${date}" aria-label="${dayName(date)}${status ? ' ' + status : ''}" aria-pressed="${date === selected}" ${date > key ? 'disabled' : ''}>${i}<small aria-hidden="true">${(profile.cover?.used || []).includes(date) ? '<img class="omamori-icon" src="img/omamori_ticket.png" alt="" width="64" height="64">' : quest ? '★' : day.answered ? '✿' : day.visits ? '🍃' : ''}</small></button>`);
     }
     return `<div class="journey-card calendar">
       <div class="journey-head">
@@ -161,7 +163,7 @@
       </div>
       <p class="calendar-login">🍃 ${profile.journey[key]?.visits ? 'きょうのシールをもらったよ！' : 'おとずれた日にシールを1まい'} <strong>${logged}まい</strong></p>
       <div class="calendar-grid">${[...'日月火水木金土'].map((name) => `<span>${name}</span>`).join('')}${cells.join('')}</div>
-      <p class="calendar-legend">🍃 おとずれた日　✿ ドリル　★ 5分のシール　🛡 おまもり</p>
+      <p class="calendar-legend">🍃 おとずれた日　✿ ドリル　★ 5分のシール　<img class="omamori-icon" src="img/omamori_ticket.png" alt="" width="64" height="64"> おまもり</p>
       <div class="calendar-day" aria-live="polite"><strong>${dayName(selected)}</strong><span>${current.answered}問 といた ・ ${current.correct}問 せいかい ・ ${Math.floor(current.studyMs / 60000)}分</span></div>
     </div>`;
   }
@@ -182,5 +184,5 @@
     </section>`;
   }
 
-  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, dateOf, lastVisitBefore, dayCoins, coinsEarned, streak, missedDays, sciCorrect, earned, earnedStudySeal, studyMinutes, trophy, home, calendar, trophies };
+  window.PD_JOURNEY = { clean, dayKey, monthKey, visit, study, answer, record, hasSeal, dateOf, lastVisitBefore, dayCoins, coinsEarned, streak, missedDays, sciCorrect, subjectCorrect, earned, earnedStudySeal, studyMinutes, trophy, home, calendar, trophies };
 })();

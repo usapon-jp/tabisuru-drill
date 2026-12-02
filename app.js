@@ -207,10 +207,10 @@
     const visited = J.visit(st, key);
     const welcomed = Backgrounds.welcomeBack(st, key, previousDay);
     if (welcomed) welcomeNote = true;
-    const souvenirs = Avatar.sync(st);
     const missed = J.missedDays(st, key);
     const bridged = Backgrounds.useTickets(st.cover, missed);
     if (bridged) ticketNote = missed.length;
+    const souvenirs = Avatar.sync(st);
     if (visited || souvenirs.length || bridged || welcomed) save();
     return key;
   }
@@ -356,7 +356,7 @@
   }
 
   function homeStreak() {
-    const note = ticketNote ? `<p class="streak-note streak-used">🛡 おまもりを${ticketNote}まい使って、連続記録をつないだよ！</p>` : '';
+    const note = ticketNote ? `<p class="streak-note streak-used"><img class="omamori-icon" src="img/omamori_ticket.png" alt="" width="64" height="64"> おまもりを${ticketNote}まい使って、連続記録をつないだよ！</p>` : '';
     const welcome = welcomeNote ? '<p class="streak-note streak-used">🍃 おかえり！ また会えてうれしいな。コインを1枚プレゼント。</p>' : '';
     return welcome + Backgrounds.streakRow(st, coverDay) + note;
   }
@@ -540,7 +540,7 @@
     const outfit = ok ? Avatar.correct(st.avatar, q.id) : '';
     if (outfit) run.outfitsEarned.push(outfit);
     if (!run.retry) {
-      J.answer(st, today(), ok, run.s === 'sci');
+      J.answer(st, today(), ok, run.s);
       if (ok) {
         run.ok++; run.starsGot++; st.stars++; st.review = st.review.filter((id) => id !== q.id);
         if (q.era) { const f = G().flatMap((g) => g.units).filter((u) => u.ids.includes(q.id)); f.forEach((u) => { const e = st.unit[u.id] = st.unit[u.id] || { right: [], pass: false }; if (!e.right.includes(q.id)) e.right.push(q.id); }); }
@@ -979,7 +979,7 @@
       const day = today(), id = q.concept || q.id;
       mastered = C.learn(st.course, q, ok, day, !run.course.station?.items.includes(q.id));
       session.answers.push({ ok, mastered });
-      J.answer(st, day, ok, run.s === 'sci');
+      J.answer(st, day, ok, run.s);
       if (ok) {
         run.ok++;
         st.stars++;
