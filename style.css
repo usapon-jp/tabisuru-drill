@@ -685,3 +685,4 @@ dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 
 .col-mode{margin-left:auto;border:1.5px solid #e4cda9;background:#fffaf1;border-radius:14px;padding:2px 8px;font-size:.72rem;color:#5b4333}
 .col-mode{position:absolute;left:8px;bottom:8px;margin:0;z-index:2}
 .course-quiz:has(.col-play) .course-actions,main:has(.col-play) .course-actions{position:static;min-height:0;background:none;border:0;padding:6px 14px}
+.col-check[hidden]{display:none!important}.col-mode{font-size:.8rem;font-weight:700;padding:4px 10px}

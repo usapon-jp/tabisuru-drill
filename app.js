@@ -764,7 +764,7 @@
     btn.classList.toggle('ready', complete);
     $('[data-col-chips]').innerHTML = `<span class="col-mascot${msg === 'ok' ? ' hop' : ''}">${img('avatar_plain')}</span>${c.q.point ? `<span class="col-expr">${esc(run.items[run.i].q)}</span>` : ''}<span>正解 <b>${run.ok}</b>/${run.items.length}</span><span>おしい <b>${run.stat.miss}</b></span><span>コンボ <b>${run.stat.combo}</b></span><span>★ <b>${run.stat.pts}</b></span><span class="col-timer">⏱ <b data-col-time>${clock(Date.now() - (run.t0 || Date.now()))}</b></span>`;
     board.querySelector('.col-mode')?.remove();
-    board.insertAdjacentHTML('beforeend', `<button class="col-mode" data-colmode>${colAuto() ? '自動判定' : 'ボタン判定'}</button>`);
+    board.insertAdjacentHTML('beforeend', `<button class="col-mode" data-colmode>判定：${colAuto() ? '自動' : 'ボタン'} ⇄</button>`);
   }
   function colGaps() {
     const c = run.col, board = $('[data-col-board]'), cg = board.querySelector('.cg'), P = c.q.point;
