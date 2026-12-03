@@ -738,7 +738,7 @@
   const colAuto = () => st.settings.colAuto !== false;
   const colEmpty = (c) => c.q.steps.map((_, k) => k).filter((k) => c.vals[k] === undefined || c.vals[k] === '');
   const colComplete = (c) => !colEmpty(c).length && (!c.q.point || c.gap !== null);
-  function colStart(q) { run.col = { q: q.col, sel: 0, vals: [], status: [], miss: 0, done: false, gap: null, dp: null }; colDraw(); }
+  function colStart(q) { run.col = { q: q.col, sel: 0, hint: false, vals: [], status: [], miss: 0, done: false, gap: null, dp: null }; colDraw(); }
   function colPointInfo(c) {
     const P = c.q.point;
     if (!P) return;
@@ -756,7 +756,8 @@
     const left = empty.length + (c.q.point && c.gap === null ? 1 : 0);
     const pointNeeded = c.q.point && c.gap === null && !c.done;
     const text = c.done ? '' : pointNeeded && !empty.length ? c.q.point.hint : complete && !colAuto() ? '全部入ったよ。「答え合わせ」を押そう！' : step ? step.hint : '';
-    $('[data-col-hint]').innerHTML = c.done ? '' : `<b>${esc(text)}</b>${pointNeeded ? '<span class="dp-chip" data-dpchip aria-label="小数点">．</span>' : left ? `<span class="col-left">あと${left}けた</span>` : ''}`;
+    const showText = c.hint || (complete && !colAuto());
+    $('[data-col-hint]').innerHTML = c.done ? '' : `${showText ? `<b>${esc(text)}</b>` : text ? '<button class="col-hintbtn" data-colhint>💡 ヒント</button>' : '<b></b>'}${pointNeeded ? '<span class="dp-chip" data-dpchip aria-label="小数点">．</span>' : left ? `<span class="col-left">あと${left}けた</span>` : ''}`;
     if (c.q.point && !c.done) colGaps();
     const btn = $('[data-colcheck]');
     btn.hidden = colAuto() || c.done;
@@ -781,18 +782,18 @@
   function colPlace(i) {
     if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done || i === undefined) return;
     const c = run.col;
-    c.gap = i; beep('tick');
+    c.gap = i; c.hint = false; beep('tick');
     colDraw();
     if (colAuto() && colComplete(c)) colJudge();
   }
   function colSelect(k) {
     if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
-    run.col.sel = k; colDraw();
+    run.col.sel = k; run.col.hint = false; colDraw();
   }
   function colSet(k, ch) {
     if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done || k === undefined) return;
     const c = run.col;
-    c.vals[k] = ch; c.sel = k;
+    c.vals[k] = ch; c.sel = k; c.hint = false;
     const empty = colEmpty(c), after = empty.find((x) => x > k) ?? empty[0];
     if (after !== undefined) c.sel = after;
     beep('tick'); buzz(true);
@@ -1207,7 +1208,7 @@
   }
 
   main.addEventListener('pointerdown', (event) => { if (event.target.closest('[data-dpchip]')) colDrag(event); else if (event.target.closest('[data-colkey]')) colKeyDrag(event); });
-  main.addEventListener('click', (event) => { const cell = event.target.closest('.cg-c.in'); if (cell) colSelect(Number(cell.dataset.cell)); else if (event.target.closest('[data-colcheck]')) colJudge(); else if (event.target.closest('[data-colmode]')) { st.settings.colAuto = !colAuto(); save(); colDraw(); if (colAuto() && run.col && colComplete(run.col)) colJudge(); } });
+  main.addEventListener('click', (event) => { const cell = event.target.closest('.cg-c.in'); if (cell) colSelect(Number(cell.dataset.cell)); else if (event.target.closest('[data-colcheck]')) colJudge(); else if (event.target.closest('[data-colhint]')) { run.col.hint = true; colDraw(); } else if (event.target.closest('[data-colmode]')) { st.settings.colAuto = !colAuto(); save(); colDraw(); if (colAuto() && run.col && colComplete(run.col)) colJudge(); } });
   main.addEventListener('click', (event) => { const g = event.target.closest('.cg-gap'); if (g && Date.now() - (window.__dpAt || 0) > 400) colPlace(Number(g.dataset.gap)); });
   main.addEventListener('click', D.cancelDragClick, true);
   main.addEventListener('pointerdown', (event) => {
