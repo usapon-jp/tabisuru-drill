@@ -705,3 +705,11 @@ dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 
   .col-play.memo-left>.col-memo{grid-column:1}
   .col-memo canvas{flex:1;height:auto;min-height:320px}
 }
+
+.fb-acts{grid-column:1/-1;display:flex;gap:10px;margin-top:10px}
+.fb-acts button{flex:1;min-height:52px;border-radius:16px;border:3px solid #7a5a3c;font-size:1.1rem;font-weight:900;color:#4a3626;box-shadow:0 3px 0 #c9a46a}
+.fb-retry{background:#fffaf1}
+.fb-reveal{background:#fbd9a8;animation:cgpulse 1.2s ease-in-out infinite}
+.course-actions.rv .course-retry,.course-actions.rv [data-course-next]{display:none}
+.course-reaction.incorrect strong{font-size:.95rem;color:#8a7060}
+.course-actions.rv{display:none}

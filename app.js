@@ -1094,8 +1094,10 @@
     const result = mastered ? '身についた！' : ok ? 'せいかい！' : run.retry ? 'まちがい。こたえを見てみよう。' : 'まちがい。ヒントを見て、もう一度！';
     const hint = !ok && !run.retry ? `<p>${esc(courseHint(q))}</p>` : '';
     const explain = ok ? `<details><summary>解説</summary><p>${esc(q.e)}</p></details>` : '';
-    $('#fb').innerHTML = `<div class="course-reaction ${ok ? 'correct' : 'incorrect'}"><strong>${result}</strong>${hint}${explain}</div>`;
     run.revealPending = !ok && !run.retry;
+    const fbActs = run.revealPending ? '<div class="fb-acts"><button class="fb-retry" data-fb="retry">もう一度やる</button><button class="fb-reveal" data-fb="next">こたえを見る</button></div>' : '';
+    $('#fb').innerHTML = `<div class="course-reaction ${ok ? 'correct' : 'incorrect'}"><strong>${result}</strong>${hint}${explain}${fbActs}</div>`;
+    $('.course-actions')?.classList.toggle('rv', run.revealPending);
     $('.course-retry').hidden = !run.revealPending;
     $('[data-course-submit]').hidden = true;
     const next = $('[data-course-next]');
@@ -1142,6 +1144,7 @@
     }
     $('#fb').innerHTML = `<div class="course-reaction solution"><strong>こたえ</strong><p>${esc(answer)}</p><div class="course-explanation">${esc(q.e)}</div></div>`;
     $('.course-retry').hidden = true;
+    $('.course-actions')?.classList.remove('rv');
     $('[data-course-next]').textContent = '次へ';
     if (st.settings.speak) speak(answer + q.e);
     focusCourseNext();
@@ -1151,6 +1154,7 @@
     run.retry = true;
     run.revealPending = false;
     run.locked = false;
+    $('.course-actions')?.classList.remove('rv');
     $('#fb').textContent = '';
     $('.course-retry').hidden = true;
     const next = $('[data-course-next]');
@@ -1238,7 +1242,7 @@
   }
 
   main.addEventListener('pointerdown', (event) => { if (event.target.closest('[data-dpchip]')) colDrag(event); else if (event.target.closest('[data-colkey]')) colKeyDrag(event); });
-  main.addEventListener('click', (event) => { const cell = event.target.closest('.cg-c.in'); if (cell) colSelect(Number(cell.dataset.cell)); else if (event.target.closest('[data-memoside]')) { st.settings.memoSide = st.settings.memoSide === 'left' ? 'right' : 'left'; save(); $('.col-play').classList.toggle('memo-left', st.settings.memoSide === 'left'); setTimeout(() => memoInit(true), 50); } else if (event.target.closest('[data-colcheck]')) colJudge(); else if (event.target.closest('[data-colhint]')) { run.col.hint = true; colDraw(); } else if (event.target.closest('[data-colmode]')) { st.settings.colAuto = !colAuto(); save(); colDraw(); if (colAuto() && run.col && colComplete(run.col)) colJudge(); } });
+  main.addEventListener('click', (event) => { const cell = event.target.closest('.cg-c.in'); if (cell) colSelect(Number(cell.dataset.cell)); else if (event.target.closest('[data-fb]')) { const w = event.target.closest('[data-fb]').dataset.fb; (w === 'retry' ? $('.course-retry') : $('[data-course-next]'))?.click(); } else if (event.target.closest('[data-memoside]')) { st.settings.memoSide = st.settings.memoSide === 'left' ? 'right' : 'left'; save(); $('.col-play').classList.toggle('memo-left', st.settings.memoSide === 'left'); setTimeout(() => memoInit(true), 50); } else if (event.target.closest('[data-colcheck]')) colJudge(); else if (event.target.closest('[data-colhint]')) { run.col.hint = true; colDraw(); } else if (event.target.closest('[data-colmode]')) { st.settings.colAuto = !colAuto(); save(); colDraw(); if (colAuto() && run.col && colComplete(run.col)) colJudge(); } });
   main.addEventListener('click', (event) => { const g = event.target.closest('.cg-gap'); if (g && Date.now() - (window.__dpAt || 0) > 400) colPlace(Number(g.dataset.gap)); });
   main.addEventListener('click', D.cancelDragClick, true);
   main.addEventListener('pointerdown', (event) => {
