@@ -1562,6 +1562,21 @@
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController) return; if (view === 'home' && !document.querySelector('dialog[open]')) location.reload(); else updatePending = true; });
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      const mine = Number(([...document.scripts].map((s) => s.src.match(/app\.js\?v=(\d+)/)).find(Boolean) || [])[1]) || 0;
+      // バックグラウンドから戻ったときや、しばらくたったときに、公開されている最新版を確かめる
+      const check = async () => {
+        if (document.hidden || !mine) return;
+        try {
+          reg.update().catch(() => {});
+          const text = await (await fetch('sw.js?chk=' + Date.now(), { cache: 'no-store' })).text();
+          const live = Number((text.match(/tabisuru-drill-v(\d+)/) || [])[1]) || 0;
+          if (live > mine) { updatePending = true; if (view === 'home' && !document.querySelector('dialog[open]')) location.reload(); }
+        } catch { /* オフラインなど */ }
+      };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setInterval(check, 5 * 60 * 1000);
+      check();
+    }).catch(() => {});
   }
 })();
