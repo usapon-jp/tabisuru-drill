@@ -678,3 +678,10 @@ dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 
 @keyframes cgmark{from{transform:scale(2.2) rotate(-12deg);opacity:0}to{transform:none;opacity:.85}}
 .course-question.col-q~* [data-course-next]{opacity:.9}
 @media (prefers-reduced-motion:reduce){.cg-mark{animation:none}}
+.col-pad{grid-template-columns:repeat(6,minmax(0,1fr))}.col-pad .num-key{touch-action:none;font-size:1.2rem}.col-pad .num-key.bs{background:#f3e3d3;font-size:1rem}
+.cg-c.in{cursor:pointer}.cg-c.in.fill{background:#fff6de;color:#5b4333}.cg-c.hot{outline:3px solid #b3563f}
+.col-check{display:block;width:100%;margin:8px 0 0;height:46px;border-radius:14px;border:3px solid #7a5a3c;background:#e9dcc6;color:#8a7060;font-size:1.1rem;font-weight:900;box-shadow:0 3px 0 #c9a46a}
+.col-check:not(:disabled){background:#fbe3a2;color:#5b4333}.col-check.ready{animation:cgpulse 1s ease-in-out infinite}
+.col-mode{margin-left:auto;border:1.5px solid #e4cda9;background:#fffaf1;border-radius:14px;padding:2px 8px;font-size:.72rem;color:#5b4333}
+.col-mode{position:absolute;left:8px;bottom:8px;margin:0;z-index:2}
+.course-quiz:has(.col-play) .course-actions,main:has(.col-play) .course-actions{position:static;min-height:0;background:none;border:0;padding:6px 14px}

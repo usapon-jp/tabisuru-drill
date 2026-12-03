@@ -27,6 +27,7 @@
       } else { hint = `${pl(i)}： くり上がりの ${carry} をおろす`; ans = carry; carry = 0; }
       input(g, 2, n - 1 - i, ans, hint);
     }
+    g.fin = g.steps.map((_, k) => k);
     return g;
   }
 
@@ -45,6 +46,7 @@
       else { hint = `${pl(i)}： ${borrow ? `${ad}から1かしたので ${top} － ${bd}` : `${ad} － ${bd}`}`; ans = top - bd; borrow = 0; }
       input(g, 2, n - 1 - i, ans, hint);
     }
+    g.fin = g.steps.map((_, k) => k);
     return g;
   }
 
@@ -70,7 +72,9 @@
       else ds.forEach((x, i) => input(g, row, n - 1 - k - i, x.ans, x.hint));
       partials.push(ds.map((x) => x.ans));
     }
+    let s0 = 0;
     if (m > 1) {
+      s0 = g.steps.length;
       const sumRow = 2 + m;
       g.lines.push(sumRow);
       let carry = 0;
@@ -83,6 +87,7 @@
         carry = Math.floor(total / 10);
       }
     }
+    g.fin = g.steps.map((_, k) => k).filter((k) => k >= s0);
     return g;
   }
 
@@ -95,11 +100,13 @@
     put(g, 1, dl, '）');
     sa.forEach((x, j) => put(g, 1, dl + 1 + j, x, { ln: true }));
     let rem = 0;
+    g.fin = [];
     for (let j = j0; j < L; j++) {
       const cur = j === j0 ? parseInt(sa.slice(0, j0 + 1).join(''), 10) : rem * 10 + sa[j];
       const q = Math.floor(cur / d), prod = q * d;
       rem = cur - prod;
       const col = dl + 1 + j, s = j - j0, pr = 2 + 2 * s, rr = pr + 1;
+      g.fin.push(g.steps.length);
       input(g, 0, col, q, `商の${pl(L - 1 - j)}： ${cur} の中に ${d} はいくつ`);
       const ps = String(prod), rs = String(rem);
       ps.split('').forEach((x, t) => input(g, pr, col - ps.length + 1 + t, x, `${d} × ${q}`));
@@ -139,11 +146,12 @@
   function eqBoard(lines) {
     const width = (l) => l.reduce((x, t) => x + (typeof t === 'string' ? t.length : String(t.i).length), 0);
     const g = make(Math.max(...lines.map(width)), lines.length);
+    g.fin = [];
     lines.forEach((l, r) => {
       let c = 0;
       l.forEach((t) => {
         if (typeof t === 'string') [...t].forEach((ch) => { put(g, r, c++, ch); });
-        else [...String(t.i)].forEach((ch) => { input(g, r, c++, ch, t.h); });
+        else [...String(t.i)].forEach((ch) => { if (r === lines.length - 1) g.fin.push(g.steps.length); input(g, r, c++, ch, t.h); });
       });
     });
     return g;
@@ -153,16 +161,18 @@
   function frBoard(lines) {
     const w = (t) => (t.o ? 1 : Math.max(String(t.f[0]).length, String(t.f[1]).length));
     const g = make(Math.max(...lines.map((l) => l.reduce((x, t) => x + w(t), 0))), lines.length * 3);
+    g.fin = [];
     lines.forEach((l, li) => {
       let c = 0;
-      const rn = li * 3, rd = li * 3 + 1;
-      l.forEach((t) => {
+      const rn = li * 3, rd = li * 3 + 1, lastTok = l.length - 1;
+      l.forEach((t, ti) => {
+        const mark = li === lines.length - 1 && ti === lastTok ? () => g.fin.push(g.steps.length) : () => {};
         if (t.o) { put(g, rn, c, t.o, { mid: true }); c++; return; }
         const wd = w(t), [n, d] = t.f.map(String);
         for (let k = 0; k < wd; k++) put(g, rd, c + k, '', { ln: true });
         const putPart = (str, row, hint, ex) => [...str].forEach((ch, k) => {
           const col = c + wd - str.length + k;
-          if (hint) input(g, row, col, ch, hint, ex); else put(g, row, col, ch, ex);
+          if (hint) { mark(); input(g, row, col, ch, hint, ex); } else put(g, row, col, ch, ex);
         });
         const hn = t.i ? t.i[0] : '', hd = t.i ? t.i[1] : '';
         if (t.df) { putPart(d, rd, hd, { ln: true }); putPart(n, rn, hn); } else { putPart(n, rn, hn); putPart(d, rd, hd, { ln: true }); }
@@ -179,8 +189,9 @@
       const line = (g.lines.includes(r) || cell.ln ? ' ln' : '') + (state.dp && state.dp.r === r && state.dp.c === c || cell.dot ? ' dpl' : '') + (cell.mid ? ' mid' : '');
       if (cell.k !== undefined) {
         const k = cell.k, val = state.vals[k];
-        const cls = val !== undefined ? (state.status[k] === 'miss' ? ' miss' : ' done') : k === state.idx ? ' active' : ' wait';
-        cells.push(`<span class="cg-c in${cls}${line}" data-cell="${k}">${val !== undefined ? val : k === state.idx ? '？' : ''}</span>`);
+        const filled = val !== undefined && val !== '';
+        const cls = (filled ? (state.status[k] === 'miss' ? ' miss' : state.status[k] === 'ok' ? ' done' : ' fill') : ' wait') + (k === state.sel ? ' active' : '');
+        cells.push(`<span class="cg-c in${cls}${line}" data-cell="${k}">${filled ? val : k === state.sel ? '？' : ''}</span>`);
       } else cells.push(`<span class="cg-c${cell.dim ? ' dim' : ''}${cell.v === '＋' || cell.v === '－' || cell.v === '×' ? ' op' : ''}${line}">${cell.v || ''}</span>`);
     }));
     return `<div class="cg" style="--cols:${g.cols}" role="img" aria-label="筆算の図">${cells.join('')}</div>`;

@@ -24,8 +24,8 @@
   };
   const PCOLORS = Object.keys(PROFILE_PALETTE);
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), cover: Backgrounds.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, v: 2 } });
-  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.cover = Backgrounds.clean(p.cover); Backgrounds.sync(o); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), cover: Backgrounds.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, v: 2 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.cover = Backgrounds.clean(p.cover); Backgrounds.sync(o); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
   const STORAGE_LOCK = KEY2 + ':save';
   const loadedProfiles = new Map();
   const readRoot = () => {
@@ -730,54 +730,126 @@
   const colBoard = () => `<div class="col-play">
       <div class="col-chips" data-col-chips></div>
       <div class="col-board" data-col-board></div>
+      <button class="col-check" data-colcheck hidden>答え合わせ</button>
       <p class="col-hint" data-col-hint aria-live="polite"></p>
-      <div class="col-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((k) => `<button class="num-key" data-colkey="${k}">${k}</button>`).join('')}</div></div>`;
+      <div class="col-pad">${[1, 2, 3, 4, 5, '⌫', 6, 7, 8, 9, 0].map((k) => `<button class="num-key${k === '⌫' ? ' bs' : ''}" data-colkey="${k}" aria-label="${k === '⌫' ? '1つ消す' : k}">${k}</button>`).join('')}</div></div>`;
   const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   setInterval(() => { const el = document.querySelector('[data-col-time]'); if (el && run?.t0 && view === 'course-quiz') el.textContent = clock(Date.now() - run.t0); }, 1000);
-  function colStart(q) { run.col = { q: q.col, idx: 0, vals: [], status: [], wrong: 0, miss: 0, done: false, pointDone: false, pw: 0, dp: null }; colDraw(); }
+  const colAuto = () => st.settings.colAuto !== false;
+  const colEmpty = (c) => c.q.steps.map((_, k) => k).filter((k) => c.vals[k] === undefined || c.vals[k] === '');
+  const colComplete = (c) => !colEmpty(c).length && (!c.q.point || c.gap !== null);
+  function colStart(q) { run.col = { q: q.col, sel: 0, vals: [], status: [], miss: 0, done: false, gap: null, dp: null }; colDraw(); }
+  function colPointInfo(c) {
+    const P = c.q.point;
+    if (!P) return;
+    c.pointCols = []; c.q.rows[P.row].forEach((cell, ci) => { if (cell.k !== undefined) c.pointCols.push(ci); });
+    c.gapAns = c.pointCols.length - P.dec;
+    c.dp = c.gap !== null && c.gap < c.pointCols.length ? { r: P.row, c: c.pointCols[c.gap] } : null;
+  }
   function colDraw(msg) {
-    const c = run.col, step = c.q.steps[c.idx], left = c.q.steps.length - c.idx;
-    $('[data-col-board]').insertAdjacentHTML('afterbegin', '');
+    colPointInfo(run.col);
+    const c = run.col, step = c.q.steps[c.sel], empty = colEmpty(c), complete = colComplete(c);
     const board = $('[data-col-board]');
     board.querySelector('.cg')?.remove();
+    board.querySelectorAll('.cg-gap').forEach((g) => g.remove());
     board.insertAdjacentHTML('afterbegin', window.PD_COL.render(c.q, c));
-    const pointPhase = !step && c.q.point && !c.pointDone;
-    $('[data-col-hint]').innerHTML = step ? `<b>${msg && msg !== 'ok' ? esc(msg) + ' ' : ''}${esc(step.hint)}</b><span class="col-left">あと${left}けた</span>`
-      : pointPhase ? `<b>${msg && msg !== 'ok' ? esc(msg) + ' ' : ''}${esc(c.q.point.hint)}</b><span class="dp-chip" data-dpchip aria-label="小数点">．</span>` : '';
-    if (pointPhase) colGaps();
+    const left = empty.length + (c.q.point && c.gap === null ? 1 : 0);
+    const pointNeeded = c.q.point && c.gap === null && !c.done;
+    const text = c.done ? '' : pointNeeded && !empty.length ? c.q.point.hint : complete && !colAuto() ? '全部入ったよ。「答え合わせ」を押そう！' : step ? step.hint : '';
+    $('[data-col-hint]').innerHTML = c.done ? '' : `<b>${esc(text)}</b>${pointNeeded ? '<span class="dp-chip" data-dpchip aria-label="小数点">．</span>' : left ? `<span class="col-left">あと${left}けた</span>` : ''}`;
+    if (c.q.point && !c.done) colGaps();
+    const btn = $('[data-colcheck]');
+    btn.hidden = colAuto() || c.done;
+    btn.disabled = !complete;
+    btn.classList.toggle('ready', complete);
     $('[data-col-chips]').innerHTML = `<span class="col-mascot${msg === 'ok' ? ' hop' : ''}">${img('avatar_plain')}</span>${c.q.point ? `<span class="col-expr">${esc(run.items[run.i].q)}</span>` : ''}<span>正解 <b>${run.ok}</b>/${run.items.length}</span><span>おしい <b>${run.stat.miss}</b></span><span>コンボ <b>${run.stat.combo}</b></span><span>★ <b>${run.stat.pts}</b></span><span class="col-timer">⏱ <b data-col-time>${clock(Date.now() - (run.t0 || Date.now()))}</b></span>`;
+    board.querySelector('.col-mode')?.remove();
+    board.insertAdjacentHTML('beforeend', `<button class="col-mode" data-colmode>${colAuto() ? '自動判定' : 'ボタン判定'}</button>`);
   }
   function colGaps() {
     const c = run.col, board = $('[data-col-board]'), cg = board.querySelector('.cg'), P = c.q.point;
-    const cols = []; c.q.rows[P.row].forEach((cell, ci) => { if (cell.k !== undefined) cols.push(ci); });
+    const cols = c.pointCols;
     const cells = [...cg.children], br = board.getBoundingClientRect();
-    c.gaps = cols.map((ci, i) => i).concat(cols.length);
-    c.gapAns = cols.length - P.dec;
-    c.gaps.forEach((i) => {
+    for (let i = 0; i <= cols.length; i++) {
       const cell = cells[P.row * c.q.cols + (i < cols.length ? cols[i] : cols[cols.length - 1])], r = cell.getBoundingClientRect();
       const el = document.createElement('button');
       el.className = 'cg-gap'; el.dataset.gap = i; el.setAttribute('aria-label', `${i}番目のすき間`);
       el.style.cssText = `left:${(i < cols.length ? r.left : r.right) - br.left - 11}px;top:${r.top - br.top}px;height:${r.height}px`;
       board.appendChild(el);
-    });
-    c.pointCols = cols;
+    }
   }
   function colPlace(i) {
+    if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done || i === undefined) return;
+    const c = run.col;
+    c.gap = i; beep('tick');
+    colDraw();
+    if (colAuto() && colComplete(c)) colJudge();
+  }
+  function colSelect(k) {
     if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
-    const c = run.col, P = c.q.point;
-    if (c.pointDone || !P || i === undefined) return;
-    const finish = () => { c.done = true; colMark(c.miss === 0); if (c.miss === 0) colPop('', true); courseAnswer(c.miss === 0); };
-    const ok = i === c.gapAns;
-    if (!ok) {
-      c.pw++; c.miss++; run.stat.combo = 0; run.stat.miss++; beep(false);
-      if (c.pw < 2) { colDraw('もういちど！'); const b = $('[data-col-board]'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
-    } else { run.stat.combo++; run.stat.pts += 50; beep('tick'); buzz(true); }
-    c.pointDone = true;
-    c.dp = c.gapAns < c.pointCols.length ? { r: P.row, c: c.pointCols[c.gapAns] } : null;
-    $('[data-col-board]').querySelectorAll('.cg-gap').forEach((g) => g.remove());
-    if (ok) colPop('+50');
-    colDraw(ok ? 'ok' : '');
-    finish();
+    run.col.sel = k; colDraw();
+  }
+  function colSet(k, ch) {
+    if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done || k === undefined) return;
+    const c = run.col;
+    c.vals[k] = ch; c.sel = k;
+    const empty = colEmpty(c), after = empty.find((x) => x > k) ?? empty[0];
+    if (after !== undefined) c.sel = after;
+    beep('tick'); buzz(true);
+    colDraw();
+    if (colAuto() && colComplete(c)) colJudge();
+  }
+  function colInput(ch) {
+    if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
+    const c = run.col;
+    if (ch === '⌫') { c.vals[c.sel] = undefined; colDraw(); return; }
+    colSet(c.sel, String(ch));
+  }
+  // 答え合わせ：最終の答え（答えの行・商・小数点）が合っていれば ○。途中のマスのまちがいは赤く見せるだけ。
+  function colJudge() {
+    const c = run.col;
+    if (!c || c.done || run.locked || !colComplete(c)) return;
+    c.done = true;
+    const fin = new Set(c.q.fin || c.q.steps.map((_, k) => k));
+    let finalOk = true, wrong = 0;
+    c.q.steps.forEach((s, k) => {
+      if (c.vals[k] === s.ans) { c.status[k] = 'ok'; run.stat.combo++; run.stat.pts += 10 * Math.min(run.stat.combo, 10); }
+      else { c.status[k] = 'miss'; c.vals[k] = s.ans; wrong++; run.stat.combo = 0; if (fin.has(k)) finalOk = false; }
+    });
+    if (c.q.point && c.gap !== c.gapAns) { finalOk = false; wrong++; c.gap = c.gapAns; run.stat.combo = 0; }
+    run.stat.miss += wrong ? 1 : 0;
+    c.sel = -1;
+    c.miss = finalOk ? 0 : 1;
+    beep(finalOk ? 'ok' : false);
+    colDraw(finalOk ? 'ok' : '');
+    colMark(finalOk);
+    if (finalOk) colPop('', true);
+    courseAnswer(finalOk);
+  }
+  // 数字キーをマスにドラッグして入れる
+  function colKeyDrag(ev) {
+    const key = ev.target.closest('[data-colkey]');
+    if (!key || !run?.col || run.col.done || key.dataset.colkey === '⌫') return;
+    const x0 = ev.clientX, y0 = ev.clientY, ch = key.dataset.colkey;
+    let fl = null;
+    const cellAt = (x, y) => document.elementsFromPoint(x, y).map((e) => e.closest?.('[data-cell]')).find(Boolean) || null;
+    const mv = (e) => {
+      if (!fl && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { fl = document.createElement('div'); fl.className = 'dp-float'; fl.textContent = ch; document.body.appendChild(fl); }
+      if (!fl) return;
+      fl.style.left = e.clientX + 'px'; fl.style.top = e.clientY + 'px';
+      const t = cellAt(e.clientX, e.clientY);
+      document.querySelectorAll('.cg-c.hot').forEach((n) => n.classList.remove('hot'));
+      t?.classList.add('hot');
+    };
+    const up = (e) => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      document.querySelectorAll('.cg-c.hot').forEach((n) => n.classList.remove('hot'));
+      if (!fl) return;
+      fl.remove(); window.__keyDragAt = Date.now();
+      const t = e.type === 'pointerup' ? cellAt(e.clientX, e.clientY) : null;
+      if (t) colSet(Number(t.dataset.cell), ch);
+    };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }
   function colDrag(ev) {
     const chip = ev.target.closest('[data-dpchip]');
@@ -827,35 +899,6 @@
       board.appendChild(el);
       setTimeout(() => el.remove(), 1000);
     });
-  }
-  function colInput(ch) {
-    if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
-    const c = run.col, step = c.q.steps[c.idx];
-    if (!step) return;
-    const finish = () => {
-      c.done = true;
-      const perfect = c.miss === 0;
-      colMark(perfect);
-      if (perfect) colPop('', true);
-      courseAnswer(perfect);
-    };
-    if (ch === step.ans) {
-      c.vals[c.idx] = ch; c.status[c.idx] = 'ok'; c.idx++; c.wrong = 0;
-      run.stat.combo++;
-      const gain = 10 * Math.min(run.stat.combo, 10);
-      run.stat.pts += gain;
-      if (c.idx < c.q.steps.length) { beep('tick'); buzz(true); }
-      colPop(`+${gain}`);
-      colDraw('ok');
-      if (c.idx >= c.q.steps.length && !c.q.point) finish();
-    } else {
-      c.wrong++; c.miss++; run.stat.combo = 0; run.stat.miss++;
-      beep(false);
-      if (c.wrong >= 2) { c.vals[c.idx] = step.ans; c.status[c.idx] = 'miss'; c.idx++; c.wrong = 0; colDraw(''); if (c.idx >= c.q.steps.length && !c.q.point) return finish(); return; }
-      colDraw('もういちど！');
-      const board = $('[data-col-board]');
-      board.classList.remove('shake'); void board.offsetWidth; board.classList.add('shake');
-    }
   }
   const numText = (q, value) => value ? `${value}${q.u || ''}` : '□';
   const numPad = (q) => `<div class="num-entry" data-num-entry>
@@ -1163,7 +1206,8 @@
     go('course', current.route);
   }
 
-  main.addEventListener('pointerdown', (event) => { if (event.target.closest('[data-dpchip]')) colDrag(event); });
+  main.addEventListener('pointerdown', (event) => { if (event.target.closest('[data-dpchip]')) colDrag(event); else if (event.target.closest('[data-colkey]')) colKeyDrag(event); });
+  main.addEventListener('click', (event) => { const cell = event.target.closest('.cg-c.in'); if (cell) colSelect(Number(cell.dataset.cell)); else if (event.target.closest('[data-colcheck]')) colJudge(); else if (event.target.closest('[data-colmode]')) { st.settings.colAuto = !colAuto(); save(); colDraw(); if (colAuto() && run.col && colComplete(run.col)) colJudge(); } });
   main.addEventListener('click', (event) => { const g = event.target.closest('.cg-gap'); if (g && Date.now() - (window.__dpAt || 0) > 400) colPlace(Number(g.dataset.gap)); });
   main.addEventListener('click', D.cancelDragClick, true);
   main.addEventListener('pointerdown', (event) => {
@@ -1297,7 +1341,7 @@
   document.addEventListener('keydown', (e) => {
     if (view !== 'course-quiz' || !run || e.ctrlKey || e.metaKey || e.altKey) return;
     const q = run.items[run.i];
-    if (q?.col && /^[0-9]$/.test(e.key) && !document.querySelector('dialog[open]')) { e.preventDefault(); return colInput(e.key); }
+    if (q?.col && (/^[0-9]$/.test(e.key) || e.key === 'Backspace' || (e.key === 'Enter' && !colAuto())) && !document.querySelector('dialog[open]')) { e.preventDefault(); return e.key === 'Enter' ? colJudge() : colInput(e.key === 'Backspace' ? '⌫' : e.key); }
     if (!q?.num || document.querySelector('dialog[open]')) return;
     if (/^[0-9./]$/.test(e.key) && !run.locked) { e.preventDefault(); return numInput(e.key === '/' && !q.frac ? '' : e.key === '.' && q.frac ? '' : e.key); }
     if (e.key === 'Backspace' && !run.locked) { e.preventDefault(); return numInput('⌫'); }
@@ -1378,6 +1422,7 @@
       ${row('sound', '効果音')}
       ${row('motion', '埴輪が一歩進む演出')}
       ${row('bgm', 'BGM（リズムのある音楽）')}
+      ${row('colAuto', '筆算：全部入れたら自動で答え合わせ')}
       ${row('speak', '問題を読み上げる', tts ? '' : '<br><small>この端末では使えません</small>')}
       <p style="font-size:13px;color:var(--ink2)">声で答えるときは、問題画面の「🎤 声で答える」を押したときだけマイクを使います。</p>
       <div class="acts"><button class="go" data-close>とじる</button></div>`;
@@ -1463,7 +1508,7 @@
       return go(run.i >= run.items.length ? 'course-result' : 'course-quiz');
     }
     if ('courseRetry' in d && run?.course && run.locked) return retryCourse();
-    if ('colkey' in d) return colInput(d.colkey);
+    if ('colkey' in d) { if (Date.now() - (window.__keyDragAt || 0) < 400) return; return colInput(d.colkey); }
     if ('num' in d) return numInput(d.num);
     if ('courseSubmit' in d) return run?.items?.[run.i]?.num ? submitNum() : submitPlacement();
     if (d.courseMore || 'courseExit' in d) return leaveCourse(d.courseMore);
