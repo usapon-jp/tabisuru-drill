@@ -734,13 +734,29 @@
       <div class="col-board" data-col-board></div>
       <button class="col-check" data-colcheck hidden>答え合わせ</button>
       <p class="col-hint" data-col-hint aria-live="polite"></p>
-      <div class="col-pad">${[1, 2, 3, 4, 5, '⌫', 6, 7, 8, 9, 0].map((k) => `<button class="num-key${k === '⌫' ? ' bs' : ''}" data-colkey="${k}" aria-label="${k === '⌫' ? '1つ消す' : k}">${k}</button>`).join('')}</div></div>`;
+      <div class="col-pad">${[1, 2, 3, 4, 5, '⌫', 6, 7, 8, 9, 0].map((k) => `<button class="num-key${k === '⌫' ? ' bs' : ''}" data-colkey="${k}" aria-label="${k === '⌫' ? '1つ消す' : k}">${k}</button>`).join('')}</div>
+      <div class="col-memo"><span class="col-memo-label">✏️ メモ（指でかけるよ）</span><button class="col-memo-clear" data-memoclear>消す</button><canvas data-memo aria-label="計算メモ"></canvas></div></div>`;
+  function memoInit() {
+    const cv = $('[data-memo]');
+    if (!cv) return;
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr); g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#5b4333';
+    let drawing = false, last = null;
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('pointerdown', (e) => { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...last); g.lineTo(last[0] + .1, last[1]); g.stroke(); e.preventDefault(); });
+    cv.addEventListener('pointermove', (e) => { if (!drawing) return; const p = pos(e); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; e.preventDefault(); });
+    const end = () => { drawing = false; };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    $('[data-memoclear]').addEventListener('click', () => g.clearRect(0, 0, w, h));
+  }
   const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   setInterval(() => { const el = document.querySelector('[data-col-time]'); if (el && run?.t0 && view === 'course-quiz') el.textContent = clock(Date.now() - run.t0); }, 1000);
   const colAuto = () => st.settings.colAuto !== false;
   const colEmpty = (c) => c.q.steps.map((_, k) => k).filter((k) => c.vals[k] === undefined || c.vals[k] === '');
   const colComplete = (c) => !colEmpty(c).length && (!c.q.point || c.gap !== null);
-  function colStart(q) { run.col = { q: q.col, sel: 0, hint: false, vals: [], status: [], miss: 0, done: false, gap: null, dp: null }; colDraw(); }
+  function colStart(q) { memoInit(); run.col = { q: q.col, sel: 0, hint: false, vals: [], status: [], miss: 0, done: false, gap: null, dp: null }; colDraw(); }
   function colPointInfo(c) {
     const P = c.q.point;
     if (!P) return;
