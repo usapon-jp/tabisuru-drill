@@ -248,7 +248,9 @@
     trackStudy();
     if (name === 'home' && st.tourPending) openTutorial();
   }
+  let updatePending = false;
   function go(name, arg) {
+    if (name === 'home' && updatePending && !document.querySelector('dialog[open]')) { location.reload(); return; }
     const route = playViews.has(name) ? { name: 'learning' } : { name, arg };
     const current = currentRoute();
     if (!current || (name === 'home' && trail[0].name === 'setup')) {
@@ -812,6 +814,9 @@
     if (!c || c.done || run.locked || !colComplete(c)) return;
     c.done = true;
     const fin = new Set(c.q.fin || c.q.steps.map((_, k) => k));
+    // 答えの行を、読む順（左から）に入れてしまった場合も正解にする
+    const fk = [...fin].sort((x, y) => x - y);
+    if (fk.length > 1 && fk.some((k) => c.vals[k] !== c.q.steps[k].ans) && fk.every((k, i) => c.vals[k] === c.q.steps[fk[fk.length - 1 - i]].ans)) fk.forEach((k) => { c.vals[k] = c.q.steps[k].ans; });
     let finalOk = true, wrong = 0;
     c.q.steps.forEach((s, k) => {
       if (c.vals[k] === s.ans) { c.status[k] = 'ok'; run.stat.combo++; run.stat.pts += 10 * Math.min(run.stat.combo, 10); }
@@ -1556,7 +1561,7 @@
   go(isNew ? 'setup' : 'home');
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && view === 'home' && !document.querySelector('dialog[open]')) location.reload(); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController) return; if (view === 'home' && !document.querySelector('dialog[open]')) location.reload(); else updatePending = true; });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();
