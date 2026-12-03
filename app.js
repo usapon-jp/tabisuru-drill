@@ -729,28 +729,37 @@
     lang: '答えの前後にある言葉を、もう一度つないで読もう。'
   }[q.s];
   const courseChoices = (q) => run.order.map((o, k) => `<button class="ch c${k}" data-pick="${k}"><b>${k + 1}</b><span>${esc(q.c[o])}</span></button>`).join('');
-  const colBoard = () => `<div class="col-play">
+  const colBoard = () => `<div class="col-play${st.settings.memoSide === 'left' ? ' memo-left' : ''}">
       <div class="col-chips" data-col-chips></div>
       <div class="col-board" data-col-board></div>
       <button class="col-check" data-colcheck hidden>答え合わせ</button>
       <p class="col-hint" data-col-hint aria-live="polite"></p>
       <div class="col-pad">${[1, 2, 3, 4, 5, '⌫', 6, 7, 8, 9, 0].map((k) => `<button class="num-key${k === '⌫' ? ' bs' : ''}" data-colkey="${k}" aria-label="${k === '⌫' ? '1つ消す' : k}">${k}</button>`).join('')}</div>
-      <div class="col-memo"><span class="col-memo-label">✏️ メモ（指でかけるよ）</span><button class="col-memo-clear" data-memoclear>消す</button><canvas data-memo aria-label="計算メモ"></canvas></div></div>`;
-  function memoInit() {
+      <div class="col-memo"><span class="col-memo-label">✏️ メモ（指でかけるよ）</span><span class="col-memo-btns"><button class="col-memo-side" data-memoside>⇆ 左右</button><button class="col-memo-clear" data-memoclear>消す</button></span><canvas data-memo aria-label="計算メモ"></canvas></div></div>`;
+  function memoInit(keep) {
     const cv = $('[data-memo]');
     if (!cv) return;
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.dataset.w && (Math.abs(w - Number(cv.dataset.w)) < 2 && Math.abs(h - Number(cv.dataset.h)) < 2)) return;
+    let snap = null;
+    if (keep && cv.width) { snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height; snap.getContext('2d').drawImage(cv, 0, 0); }
+    const oldW = Number(cv.dataset.w) || w, oldH = Number(cv.dataset.h) || h;
+    cv.dataset.w = w; cv.dataset.h = h;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     const g = cv.getContext('2d');
+    if (snap) g.drawImage(snap, 0, 0, snap.width, snap.height, 0, 0, Math.min(oldW, cv.width / dpr), Math.min(oldH, cv.height / dpr));
     g.scale(dpr, dpr); g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#5b4333';
+    if (cv.dataset.bound) return;
+    cv.dataset.bound = '1';
     let drawing = false, last = null;
     const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     cv.addEventListener('pointerdown', (e) => { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...last); g.lineTo(last[0] + .1, last[1]); g.stroke(); e.preventDefault(); });
     cv.addEventListener('pointermove', (e) => { if (!drawing) return; const p = pos(e); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; e.preventDefault(); });
     const end = () => { drawing = false; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-    $('[data-memoclear]').addEventListener('click', () => g.clearRect(0, 0, w, h));
-  }
+    $('[data-memoclear]').addEventListener('click', () => g.clearRect(0, 0, cv.width, cv.height));
+    }
+  window.addEventListener('resize', () => { if (document.querySelector('[data-memo]')) setTimeout(() => memoInit(true), 150); });
   const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   setInterval(() => { const el = document.querySelector('[data-col-time]'); if (el && run?.t0 && view === 'course-quiz') el.textContent = clock(Date.now() - run.t0); }, 1000);
   const colAuto = () => st.settings.colAuto !== false;
@@ -1229,7 +1238,7 @@
   }
 
   main.addEventListener('pointerdown', (event) => { if (event.target.closest('[data-dpchip]')) colDrag(event); else if (event.target.closest('[data-colkey]')) colKeyDrag(event); });
-  main.addEventListener('click', (event) => { const cell = event.target.closest('.cg-c.in'); if (cell) colSelect(Number(cell.dataset.cell)); else if (event.target.closest('[data-colcheck]')) colJudge(); else if (event.target.closest('[data-colhint]')) { run.col.hint = true; colDraw(); } else if (event.target.closest('[data-colmode]')) { st.settings.colAuto = !colAuto(); save(); colDraw(); if (colAuto() && run.col && colComplete(run.col)) colJudge(); } });
+  main.addEventListener('click', (event) => { const cell = event.target.closest('.cg-c.in'); if (cell) colSelect(Number(cell.dataset.cell)); else if (event.target.closest('[data-memoside]')) { st.settings.memoSide = st.settings.memoSide === 'left' ? 'right' : 'left'; save(); $('.col-play').classList.toggle('memo-left', st.settings.memoSide === 'left'); setTimeout(() => memoInit(true), 50); } else if (event.target.closest('[data-colcheck]')) colJudge(); else if (event.target.closest('[data-colhint]')) { run.col.hint = true; colDraw(); } else if (event.target.closest('[data-colmode]')) { st.settings.colAuto = !colAuto(); save(); colDraw(); if (colAuto() && run.col && colComplete(run.col)) colJudge(); } });
   main.addEventListener('click', (event) => { const g = event.target.closest('.cg-gap'); if (g && Date.now() - (window.__dpAt || 0) > 400) colPlace(Number(g.dataset.gap)); });
   main.addEventListener('click', D.cancelDragClick, true);
   main.addEventListener('pointerdown', (event) => {
