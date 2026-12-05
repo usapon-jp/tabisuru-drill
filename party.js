@@ -4,6 +4,7 @@
   let api = null, combo = 0, best = 0;
   const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const isParty = () => !!api && api.st().settings.mode !== 'quiet';
+  const fxMul = () => ({ lo: 0.35, hi: 1.5 }[api.st().settings.fx] || 1);
   const level = (c) => (c >= 20 ? 4 : c >= 10 ? 3 : c >= 5 ? 2 : c >= 2 ? 1 : 0);
   const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568];
   const MILESTONES = [5, 10, 20, 30, 50];
@@ -74,11 +75,12 @@
   function show(lv, big) {
     if (reduced()) return;
     ensureCanvas();
+    const m = fxMul();
     const w = innerWidth, h = innerHeight;
-    if (lv >= 1) glyphs(['⭐', '✨', '🌟'], 6 + lv * 2, w / 2, h * 0.62, 160);
-    if (lv >= 2) confetti(30 + lv * 10);
-    if (lv >= 3) { glyphs(['🪙'], 8, undefined, undefined, 120); for (let k = 0; k < 2; k++) setTimeout(() => { firework(rnd(w * 0.2, w * 0.8), rnd(h * 0.15, h * 0.45)); kick(); }, k * 220); }
-    if (big) { confetti(120); for (let k = 0; k < 5; k++) setTimeout(() => { firework(rnd(w * 0.15, w * 0.85), rnd(h * 0.12, h * 0.5)); kick(); }, k * 260); }
+    if (lv >= 1) glyphs(['⭐', '✨', '🌟'], Math.round((6 + lv * 2) * m), w / 2, h * 0.62, 160);
+    if (lv >= 2) confetti(Math.round((30 + lv * 10) * m));
+    if (lv >= 3) { glyphs(['🪙'], Math.round(8 * m), undefined, undefined, 120); for (let k = 0; k < 2; k++) setTimeout(() => { firework(rnd(w * 0.2, w * 0.8), rnd(h * 0.15, h * 0.45)); kick(); }, k * 220); }
+    if (big) { confetti(Math.round(120 * m)); for (let k = 0; k < 5; k++) setTimeout(() => { firework(rnd(w * 0.15, w * 0.85), rnd(h * 0.12, h * 0.5)); kick(); }, k * 260); }
     kick();
   }
 
@@ -89,13 +91,14 @@
     badge.textContent = text; badge.dataset.lv = lv; badge.classList.remove('on'); void badge.offsetWidth; badge.classList.add('on');
     clearTimeout(badgeTimer); badgeTimer = setTimeout(() => badge && badge.classList.remove('on'), 1500);
   }
-  const flash = (cls, ms) => { if (reduced()) return; document.body.classList.add(cls); setTimeout(() => document.body.classList.remove(cls), ms); };
+  const flash = (cls, ms) => { if (reduced() || (api.st().settings.fx === 'lo' && cls === 'pty-shake')) return; document.body.classList.add(cls); setTimeout(() => document.body.classList.remove(cls), ms); };
 
   // ---- 外から呼ぶもの ----
   const Party = {
     init(a) { api = a; this.apply(); this.chip(); },
     reset() { combo = 0; },
     isParty,
+    combo: () => combo,
     // 正解・不正解のたびに呼ぶ。やり直し（retry）では数えない。
     answer(ok, retry) {
       if (!api || retry || !isParty()) { return; }
@@ -113,8 +116,81 @@
     },
     // せっとが終わったとき。全問正解ならお祝い。
     finale(perfect) {
-      if (!api || !isParty()) return;
+      if (!api) return;
+      this.streakMilestone();
+      if (!isParty()) return;
       if (perfect) { if (sfxOn()) sfxFanfare(true); show(3, true); showBadge('パーフェクト！', 4); }
+    },
+    // れんぞく記録の節目（3・7・14・30・50・100日）。コインのごほうびは、おまもりと同じコインで学習の成果。
+    streakMilestone() {
+      const p = api.party(), n = api.streak();
+      const COIN = { 3: 1, 7: 2, 14: 2, 30: 3, 50: 3, 100: 5 };
+      if (!COIN[n] || p.streakSeen >= n) return;
+      p.streakSeen = n; api.addCoins(COIN[n]); api.save();
+      if (isParty()) { if (sfxOn()) sfxFanfare(true); show(3, true); showBadge(`🔥 ${n}日 れんぞく！`, 4); }
+      this.toast(`🔥 ${n}日れんぞく！ コイン +${COIN[n]}枚`);
+    },
+    // ---- ボーナスタイム ----
+    bonusLeft() { const p = api.party(), d = api.today(); return p.bonusDay === d ? Math.max(0, 3 - p.bonusN) : 3; },
+    bonusBtn(perfect) {
+      if (!api || !this.bonusLeft() || api.pool().length < 8) return '';
+      const p = api.party(), first = p.bonusDay !== api.today();
+      return perfect || first ? '<button class="go y" data-pty-bonus>⚡ ボーナスタイム</button>' : '';
+    },
+    bonus() {
+      const p = api.party(), d = api.today(), quietMode = !isParty();
+      if (p.bonusDay !== d) { p.bonusDay = d; p.bonusN = 0; }
+      p.bonusN++; api.save();
+      const LIMIT = 90, QUIET_N = 5, pool = api.shuffle(api.pool());
+      let i = 0, ok = 0, stars = 0, t0 = Date.now(), timer = 0, locked = false, done = false;
+      combo = 0;
+      const ov = document.createElement('div'); ov.className = 'pty-bonus'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'ボーナスタイム');
+      document.body.appendChild(ov);
+      const end = () => {
+        if (done) return; done = true; clearInterval(timer); api.save();
+        ov.innerHTML = `<div class="pb-card"><h2>${quietMode ? 'ボーナスおしまい' : '⚡ ボーナスタイム しゅうりょう！'}</h2>
+          <p class="pb-big">${ok}問 せいかい</p><p>★ +${stars}（星2倍）</p>
+          <div class="acts">${this.bonusLeft() ? '<button class="go" data-pb-again>もう1回</button>' : ''}<button class="go y" data-pb-close>おしまい</button></div>
+          ${this.bonusLeft() ? '' : '<p class="pb-note">今日はここまで！ またあしたね。</p>'}</div>`;
+        if (isParty() && ok >= 5) { if (sfxOn()) sfxFanfare(true); show(3, true); }
+      };
+      const left = () => Math.max(0, LIMIT - (Date.now() - t0) / 1000);
+      const render = () => {
+        if (done) return;
+        if (quietMode ? i >= QUIET_N : left() <= 0) return end();
+        const q = pool[i % pool.length], order = api.shuffle(q.c.map((_, k) => k));
+        locked = false;
+        ov.innerHTML = `<div class="pb-card">
+          <div class="pb-top"><b>${quietMode ? `${i + 1} / ${QUIET_N}` : '⚡ ボーナスタイム'}</b><span>★2倍　${ok}問せいかい</span></div>
+          ${quietMode ? '' : '<div class="pb-bar"><i></i></div>'}
+          <p class="pb-q">${api.esc(q.q)}</p>
+          <div class="pb-opts">${order.map((k) => `<button class="go y" data-pb-pick="${k}">${api.esc(q.c[k])}</button>`).join('')}</div>
+          <div class="pb-fb" aria-live="polite"></div>
+          <button class="link" data-pb-close>ここでおしまい</button></div>`;
+        ov._q = q;
+        tick();
+      };
+      const tick = () => { const b = ov.querySelector('.pb-bar i'); if (b) b.style.width = (left() / LIMIT * 100) + '%'; };
+      const pickAns = (k) => {
+        if (locked || done) return; locked = true;
+        const q = ov._q, good = k === q.a;
+        api.beep(good); api.buzz(good);
+        this.answer(good, false);
+        if (good) { ok++; stars += 2; api.addStars(2); }
+        const fb = ov.querySelector('.pb-fb');
+        if (fb) fb.textContent = good ? 'せいかい！ ★★' : `正解は「${q.c[q.a]}」`;
+        i++;
+        setTimeout(render, good ? 450 : 1300);
+      };
+      ov.onclick = (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        e.stopPropagation();
+        if (b.dataset.pbPick !== undefined) pickAns(Number(b.dataset.pbPick));
+        else if ('pbClose' in b.dataset) { done = true; clearInterval(timer); api.save(); ov.remove(); }
+        else if ('pbAgain' in b.dataset) { done = true; ov.remove(); this.bonus(); }
+      };
+      if (!quietMode) timer = setInterval(() => { tick(); if (left() <= 0 && !locked) end(); }, 200);
+      render();
     },
     // モード切り替え
     toggle() {
@@ -152,7 +228,13 @@
     e.stopPropagation(); e.preventDefault();
     Party.toggle();
   }, true);
+  document.addEventListener('click', (e) => {
+    if (!api) return;
+    const b = e.target.closest('[data-pty-bonus]');
+    if (b) { e.stopPropagation(); e.preventDefault(); Party.bonus(); }
+  }, true);
   document.addEventListener('change', (e) => {
+    if (api && e.target.matches && e.target.matches('[data-pty-sel]')) { e.stopPropagation(); api.st().settings[e.target.dataset.ptySel] = e.target.value; api.save(); if (e.target.dataset.ptySel === 'vol') api.beep('ok'); else if (isParty()) show(3, false); return; }
     if (api && e.target.matches && e.target.matches('[data-party-mode]')) { e.stopPropagation(); Party.toggle(); }
   }, true);
 

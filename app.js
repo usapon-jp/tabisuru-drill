@@ -25,8 +25,8 @@
   };
   const PCOLORS = Object.keys(PROFILE_PALETTE);
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), cover: Backgrounds.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, mode: 'party', v: 2 } });
-  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, mode: 'party', ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.cover = Backgrounds.clean(p.cover); Backgrounds.sync(o); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), cover: Backgrounds.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, mode: 'party', vol: 'm', fx: 'mid', v: 2 }, party: { streakSeen: 0, bonusDay: '', bonusN: 0 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, mode: 'party', vol: 'm', fx: 'mid', ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.cover = Backgrounds.clean(p.cover); o.party = { streakSeen: Number(p.party?.streakSeen) || 0, bonusDay: String(p.party?.bonusDay || ''), bonusN: Number(p.party?.bonusN) || 0 }; Backgrounds.sync(o); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
   const STORAGE_LOCK = KEY2 + ':save';
   const loadedProfiles = new Map();
   const readRoot = () => {
@@ -130,7 +130,7 @@
   ['pointerdown', 'touchend', 'click'].forEach((ev) => document.addEventListener(ev, () => { if (!unlocked) unlock(); else ctx(); }, { passive: true }));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { unlocked = false; try { keep && keep.paused && keep.play().catch(() => {}); } catch (e) {} ctx(); } });
   const ctx = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume(); } catch (e) { actx = null; } return actx; };
-  const note = (c, f, t, d, type, vol) => { const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + 0.05); };
+  const note = (c, f, t, d, type, vol) => { const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((vol || 0.16) * ({ s: 0.5, l: 1.5 }[st.settings.vol] || 1), t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + 0.05); };
   const SFX = {
     ok: [[784, 0, .16], [988, .09, .16], [1319, .18, .3]],
     ng: [[330, 0, .22], [262, .16, .34]],
@@ -164,6 +164,7 @@
     if (beat === 0 || beat === 3 || beat === 4 || beat === 6) note(c, BASS[bar], t, 0.22, 'triangle', 0.07);
     if (MEL_GATE[beat]) note(c, chord[MEL_PICK[beat]] * 2, t, 0.2, 'triangle', 0.04);
     if (beat === 0) note(c, chord[0], t, 0.9, 'sine', 0.025);
+    if (Party.isParty()) { if (beat === 2 || beat === 6) bgmHat(c, t, 0.05); note(c, chord[beat % 3] * 4, t, 0.1, 'triangle', 0.02); }   // パーティー：スネアとアルペジオを足す
   };
   const bgmStart = () => {
     if (bgmTimer || !st.settings.bgm || quiet()) return;
@@ -172,7 +173,7 @@
     bgmTimer = setInterval(() => {
       const cc = actx; if (!cc || document.hidden) return;
       if (bgmNext < cc.currentTime) bgmNext = cc.currentTime + 0.05;
-      while (bgmNext < cc.currentTime + 0.4) { bgmSchedule(cc, bgmNext, bgmStep); bgmNext += BGM_STEP; bgmStep++; }
+      while (bgmNext < cc.currentTime + 0.4) { bgmSchedule(cc, bgmNext, bgmStep); bgmNext += Party.isParty() ? BGM_STEP * (1 - Math.min(Party.combo(), 20) * 0.012) : BGM_STEP; bgmStep++; }
     }, 120);
   };
   const bgmStop = () => { clearInterval(bgmTimer); bgmTimer = null; };
@@ -615,7 +616,7 @@
       <div class="paper"><div class="metrics"><div><b>${r.ok} / ${n}</b><small>正解</small></div><div><b>★ ${r.starsGot}</b><small>今回の星</small></div><div><b>★ ${st.stars}</b><small>ぜんぶの星</small></div></div></div>
       <div class="note">${msg}</div>
       ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
-      <div class="acts">${again}${revN ? `<button class="go y" data-review>復習 ${revN}問</button>` : ''}${toList}<button class="go y" data-go="home">表紙へ</button></div></div>`;
+      <div class="acts">${again}${revN ? `<button class="go y" data-review>復習 ${revN}問</button>` : ''}${toList}<button class="go y" data-go="home">表紙へ</button>${Party.bonusBtn(perfect)}</div></div>`;
     beep(r.ok >= Math.ceil(n * 0.75) ? 'clear' : 'ng');
     Party.finale(perfect);
   }
@@ -1238,7 +1239,7 @@
         ${r.goal && r.elapsed ? `<p class="time-line">⏱ タイム <b>${clock(r.elapsed)}</b>　もくひょう ${clock(r.goal)}　${r.goalHit ? '<b class="goal-ok">もくひょう たっせい！</b>' : ''}${r.bestMs ? `<br>ベスト ${clock(r.bestMs)}${r.newBest ? '　<b class="goal-ok">ベスト こうしん！</b>' : ''}` : ''}</p>` : ''}</div>
       ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
       <div class="acts">${next ? `<button class="go" data-course-more="${next.id}">もう一駅</button>` : ''}
-        <button class="go y" data-course-exit>ここまで</button></div></div>`;
+        <button class="go y" data-course-exit>ここまで</button>${Party.bonusBtn(r.items.length > 0 && r.ok === r.items.length)}</div></div>`;
     $('.course-result .go').focus({ preventScroll: true });
     Party.finale(r.items.length > 0 && r.ok === r.items.length);
   }
@@ -1464,6 +1465,8 @@
       ${row('vibe', '振動で知らせる', navigator.vibrate ? '' : '<br><small>この端末では使えません</small>')}
       <label><span>🎉 パーティーモード<br><small>連続正解で演出と音が大きくなります。オフ（しずか）なら音・振動・演出が止まります。</small></span><input type="checkbox" data-party-mode ${Party.isParty() ? 'checked' : ''}></label>
       ${row('sound', '効果音')}
+      <label><span>音の大きさ</span><select data-pty-sel="vol">${[['s', '小'], ['m', 'ふつう'], ['l', '大']].map(([v, t]) => `<option value="${v}" ${st.settings.vol === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label><span>パーティーの派手さ</span><select data-pty-sel="fx">${[['lo', '控えめ'], ['mid', 'ふつう'], ['hi', '大きく']].map(([v, t]) => `<option value="${v}" ${st.settings.fx === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${row('motion', '埴輪が一歩進む演出')}
       ${row('bgm', 'BGM（リズムのある音楽）')}
       ${row('colAuto', '筆算：全部入れたら自動で答え合わせ')}
@@ -1504,7 +1507,7 @@
   }
   function say(html) { const f = $('#fb'); if (f && run && !run.locked) f.innerHTML = `<div class="msg">${html}</div>`; }
 
-  Party.init({ st: () => st, save, ctx: () => ctx(), note, onMode: (m) => { if (m === 'quiet') { bgmStop(); stopSpeak(); } else if (st.settings.bgm) bgmStart(); } });
+  Party.init({ st: () => st, save, ctx: () => ctx(), note, party: () => st.party, today, streak: () => J.streak(st, today()), addCoins: (n) => { st.cover.bonus += n; }, addStars: (n) => { st.stars += n; }, pool: () => Object.values(byId).filter((q) => q && Array.isArray(q.c) && Number.isInteger(q.a) && q.q && !q.diagram && !q.num && !q.col && !q.drill && !q.img && !q.figure && inGrade(q)), shuffle, esc, beep, buzz, onMode: (m) => { if (m === 'quiet') { bgmStop(); stopSpeak(); } else if (st.settings.bgm) bgmStart(); } });
 
   // ---- イベント ----
   document.addEventListener('click', (e) => {
