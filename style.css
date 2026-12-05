@@ -713,3 +713,24 @@ dialog .background-picker .acts .go{width:100%;min-width:0;margin:0;padding:4px 
 .course-actions.rv .course-retry,.course-actions.rv [data-course-next]{display:none}
 .course-reaction.incorrect strong{font-size:.95rem;color:#8a7060}
 .course-actions.rv{display:none}
+
+/* ---- パーティーモード（party.js） ---- */
+.pty-fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9000}
+.pty-chip{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:8000;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:#fffaf0d9;font-size:20px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;opacity:.85}
+.pty-tag{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:3;min-height:36px;padding:4px 14px;border-radius:999px;border:2px solid var(--line);background:#fffaf0e6;color:#4a3626;font:900 14px/1 "Zen Maru Gothic",sans-serif;cursor:pointer}
+.hero > .hero-art{cursor:pointer}
+.pty-quiet .hero-art .hero-backdrop{filter:saturate(.82) brightness(.93)}
+.pty-combo{position:fixed;left:50%;top:18%;z-index:9100;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;padding:8px 22px;border-radius:999px;border:3px solid #fff;background:#ff9f1c;color:#fff;font:900 clamp(22px,7vw,34px)/1.1 "Zen Maru Gothic",sans-serif;text-shadow:0 2px 0 #b8650a;box-shadow:0 6px 18px #0003;white-space:nowrap}
+.pty-combo[data-lv="0"]{background:#8a7060;text-shadow:none;font-size:20px}
+.pty-combo[data-lv="2"]{background:#ff6b6b;text-shadow:0 2px 0 #b83a3a}
+.pty-combo[data-lv="3"]{background:#8a5cf6;text-shadow:0 2px 0 #4b2aa8}
+.pty-combo[data-lv="4"]{background:linear-gradient(90deg,#ff6b6b,#ffd23f,#4ecdc4,#6c8cff);text-shadow:0 2px 0 #0004}
+.pty-combo.on{animation:ptyPop 1.5s ease-out forwards}
+@keyframes ptyPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+.pty-toast{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));z-index:9100;transform:translateX(-50%);padding:10px 20px;border-radius:999px;background:#4a3626ee;color:#fff;font:900 16px/1.2 "Zen Maru Gothic",sans-serif;opacity:0;pointer-events:none;transition:opacity .2s}
+.pty-toast.on{opacity:1}
+body.pty-glow::after{content:"";position:fixed;inset:0;z-index:8500;pointer-events:none;box-shadow:inset 0 0 60px 12px #ffd23fcc;animation:ptyGlow .7s ease-out forwards}
+@keyframes ptyGlow{from{opacity:1}to{opacity:0}}
+body.pty-shake main{animation:ptyShake .45s linear}
+@keyframes ptyShake{0%,100%{transform:none}20%{transform:translate(-4px,2px)}40%{transform:translate(4px,-2px)}60%{transform:translate(-3px,-1px)}80%{transform:translate(3px,1px)}}
+@media(prefers-reduced-motion:reduce){.pty-combo.on{animation:none;opacity:1;transform:translate(-50%,-50%)}.pty-fx{display:none}body.pty-glow::after{display:none}}

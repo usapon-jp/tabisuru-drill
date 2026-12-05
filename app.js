@@ -5,6 +5,7 @@
   const J = window.PD_JOURNEY;
   const Avatar = window.PD_AVATAR;
   const Backgrounds = window.PD_COVER_BACKGROUNDS;
+  const Party = window.PD_PARTY;
   const C = window.PD_CURRICULUM, D = window.PD_DIAGRAMS;
   const byId = C.bank;
   const $ = (s) => document.querySelector(s);
@@ -24,8 +25,8 @@
   };
   const PCOLORS = Object.keys(PROFILE_PALETTE);
   const pid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), cover: Backgrounds.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, v: 2 } });
-  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.cover = Backgrounds.clean(p.cover); Backgrounds.sync(o); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
+  const pdef = (name, grade, color) => ({ id: pid(), name: name || '', color: color || PCOLORS[0], grade: grade === 'j' ? 'j' : 'e', lv: { sci: 0, soc: 0 }, unit: {}, stars: 0, review: [], seen: {}, journey: {}, course: C.clean(), avatar: Avatar.clean(), cover: Backgrounds.clean(), last: null, lastUnit: null, settings: { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, mode: 'party', v: 2 } });
+  const clean = (p, base) => { const o = { ...(base || pdef()), ...p }; o.lv = { sci: 0, soc: 0, ...(p.lv || {}) }; o.unit = { ...(p.unit || {}) }; o.review = Array.isArray(p.review) ? p.review : []; o.seen = { ...(p.seen || {}) }; o.settings = { vibe: true, sound: true, bgm: false, speak: false, motion: true, colAuto: true, mode: 'party', ...(p.settings || {}), v: 2 }; o.journey = J.clean(p.journey); o.course = C.clean(p.course); o.avatar = Avatar.clean(p.avatar, o.unit); o.cover = Backgrounds.clean(p.cover); Backgrounds.sync(o); o.grade = o.grade === 'j' ? 'j' : 'e'; o.name = String(o.name || '').slice(0, 8); return o; };
   const STORAGE_LOCK = KEY2 + ':save';
   const loadedProfiles = new Map();
   const readRoot = () => {
@@ -136,8 +137,9 @@
     clear: [[523, 0, .18], [659, .12, .18], [784, .24, .18], [1047, .36, .5], [784, .36, .5]],
     tick: [[880, 0, .06]]
   };
+  const quiet = () => st.settings.mode === 'quiet';   // しずかモード：音・振動・BGMを出さない
   const beep = (kind) => {
-    if (!st.settings.sound) return;
+    if (!st.settings.sound || quiet()) return;
     const c = ctx(); if (!c) return;
     const k = kind === true ? 'ok' : kind === false ? 'ng' : kind, t = c.currentTime;
     (SFX[k] || []).forEach(([f, d, len]) => note(c, f, t + d, len, k === 'ng' ? 'triangle' : k === 'tick' ? 'sine' : 'triangle', k === 'tick' ? 0.07 : 0.17));
@@ -164,7 +166,7 @@
     if (beat === 0) note(c, chord[0], t, 0.9, 'sine', 0.025);
   };
   const bgmStart = () => {
-    if (bgmTimer || !st.settings.bgm) return;
+    if (bgmTimer || !st.settings.bgm || quiet()) return;
     const c = ctx(); if (!c) return;
     bgmNext = c.currentTime + 0.08; bgmStep = 0;
     bgmTimer = setInterval(() => {
@@ -174,7 +176,7 @@
     }, 120);
   };
   const bgmStop = () => { clearInterval(bgmTimer); bgmTimer = null; };
-  const buzz = (ok) => { if (st.settings.vibe && navigator.vibrate) navigator.vibrate(ok ? 120 : [120, 80, 120]); };
+  const buzz = (ok) => { if (st.settings.vibe && !quiet() && navigator.vibrate) navigator.vibrate(ok ? 120 : [120, 80, 120]); };
   const tts = 'speechSynthesis' in window;
   const stopSpeak = () => { try { tts && speechSynthesis.cancel(); } catch (e) {} };
   const speak = (text) => { if (!tts) return; stopSpeak(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = 0.95; speechSynthesis.speak(u); };
@@ -325,7 +327,7 @@
     return Avatar.portrait(profile.avatar, PROFILE_PALETTE[color].color, size);
   };
   function home() {
-    run = null;
+    run = null; Party.reset();
     coverDay = syncVisit();
     const activeRoutes = C.routeKeys(st.grade);
     const revN = activeRoutes.reduce((sum, route) => sum + C.reviewItems(st.course, route, today(), st.review).length, 0);
@@ -337,6 +339,7 @@
         <span class="cover-spark spark-right" aria-hidden="true">✧</span>
         <button class="who" data-nav="profile" aria-label="プロフィール">${profilePortrait(st)}${esc(st.name || 'なまえ')}<b>▾</b></button>
         <button class="gear" data-nav="settings" aria-label="設定">⚙</button>
+        ${Party.tag()}
       </div>
       <div class="stack">
         <button class="pill sci" ${st.grade === 'j' ? 'data-course="j-sci"' : 'data-course="sci"'}><span class="ic">${img('ic_sci')}</span><span class="tx">理科</span><span class="chev">›</span></button>
@@ -471,6 +474,7 @@
   function start(s, mode, items, unitId) {
     if (!items.length) return go('home');
     const key = today();
+    Party.reset();
     run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null,
       studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st), coinsBefore: J.coinsEarned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
     go('quiz');
@@ -538,7 +542,7 @@
     if (!run || run.locked || view !== 'quiz') return;
     run.locked = true; stopListen(); stopSpeak();
     const q = run.items[run.i], chosen = run.order[k], ok = chosen === q.a;
-    buzz(ok); beep(ok);
+    buzz(ok); beep(ok); Party.answer(ok, run.retry);
     const outfit = ok ? Avatar.correct(st.avatar, q.id) : '';
     if (outfit) run.outfitsEarned.push(outfit);
     if (!run.retry) {
@@ -613,6 +617,7 @@
       ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
       <div class="acts">${again}${revN ? `<button class="go y" data-review>復習 ${revN}問</button>` : ''}${toList}<button class="go y" data-go="home">表紙へ</button></div></div>`;
     beep(r.ok >= Math.ceil(n * 0.75) ? 'clear' : 'ng');
+    Party.finale(perfect);
   }
 
   // ---- 単元と駅 ----
@@ -709,6 +714,7 @@
     if (route === 'his') progress.timeline = true;
     if (route === 'j-his') progress.juniorTimeline = true;
     const subject = courseOf(route);
+    Party.reset();
     run = {
       course: { route, station, session, key, review }, s: subject.s,
       items: session.items.map((id) => C.bank[id]), i: session.answers.length,
@@ -1060,6 +1066,7 @@
     stopSpeak();
     buzz(ok);
     beep(ok);
+    Party.answer(ok, run.retry);
     let mastered = false;
     if (session.answers.length === run.i) {
       const day = today(), id = q.concept || q.id;
@@ -1233,6 +1240,7 @@
       <div class="acts">${next ? `<button class="go" data-course-more="${next.id}">もう一駅</button>` : ''}
         <button class="go y" data-course-exit>ここまで</button></div></div>`;
     $('.course-result .go').focus({ preventScroll: true });
+    Party.finale(r.items.length > 0 && r.ok === r.items.length);
   }
 
   function leaveCourse(next) {
@@ -1454,6 +1462,7 @@
     const row = (k, t, extra) => `<label><span>${t}${extra || ''}</span><input type="checkbox" data-set="${k}" ${st.settings[k] ? 'checked' : ''}></label>`;
     dialog.innerHTML = `<h2>設定</h2>
       ${row('vibe', '振動で知らせる', navigator.vibrate ? '' : '<br><small>この端末では使えません</small>')}
+      <label><span>🎉 パーティーモード<br><small>連続正解で演出と音が大きくなります。オフ（しずか）なら音・振動・演出が止まります。</small></span><input type="checkbox" data-party-mode ${Party.isParty() ? 'checked' : ''}></label>
       ${row('sound', '効果音')}
       ${row('motion', '埴輪が一歩進む演出')}
       ${row('bgm', 'BGM（リズムのある音楽）')}
@@ -1494,6 +1503,8 @@
     try { rec.start(); } catch (e) { say('声の認識を始められませんでした。タップで続けてね。'); }
   }
   function say(html) { const f = $('#fb'); if (f && run && !run.locked) f.innerHTML = `<div class="msg">${html}</div>`; }
+
+  Party.init({ st: () => st, save, ctx: () => ctx(), note, onMode: (m) => { if (m === 'quiet') { bgmStop(); stopSpeak(); } else if (st.settings.bgm) bgmStart(); } });
 
   // ---- イベント ----
   document.addEventListener('click', (e) => {
