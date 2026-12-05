@@ -39,10 +39,17 @@
   const ensureCanvas = () => {
     if (cv) return;
     cv = document.createElement('canvas'); cv.className = 'pty-fx'; cv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(cv); g2 = cv.getContext('2d');
-    const fit = () => { const r = window.devicePixelRatio || 1; cv.width = innerWidth * r; cv.height = innerHeight * r; g2.setTransform(r, 0, 0, r, 0, 0); };
-    fit(); addEventListener('resize', fit);
+    document.body.appendChild(cv); g2 = cv.getContext('2d'); cv.style.display = 'none'; fit();
+    addEventListener('resize', () => fit());
   };
+  // 画面の大きさ（iPhoneではバーの出入りで変わる）に、毎回あわせる。描いたものが画面の下に残らないよう、消すときは絵の全体を消す。
+  const fit = () => {
+    if (!cv) return;
+    const r = window.devicePixelRatio || 1, w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    g2.setTransform(r, 0, 0, r, 0, 0);
+  };
+  const wipe = () => { g2.save(); g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, cv.width, cv.height); g2.restore(); };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const add = (p) => { parts.push({ life: 0, max: 1.6, g: 520, drag: 0.6, rot: 0, vr: 0, ...p }); };
   function confetti(n, ox, oy) {
@@ -58,8 +65,8 @@
   function loop(ts) {
     raf = 0; if (!g2) return;
     const dt = Math.min(0.05, ((ts - (loop.t || ts)) / 1000) || 0.016); loop.t = ts;
-    g2.clearRect(0, 0, innerWidth, innerHeight);
-    parts = parts.filter((p) => (p.life += dt) < p.max && p.y < innerHeight + 40);
+    fit(); wipe();
+    parts = parts.filter((p) => (p.life += dt) < p.max && p.y < innerHeight - 4);
     parts.forEach((p) => {
       p.vy += p.g * dt; p.vx *= 1 - p.drag * dt * 0.5; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
       g2.globalAlpha = Math.max(0, Math.min(1, (p.max - p.life) / 0.5));
@@ -68,9 +75,9 @@
       else { g2.font = `${p.s}px sans-serif`; g2.textAlign = 'center'; g2.fillText(p.t, p.x, p.y); }
     });
     g2.globalAlpha = 1;
-    if (parts.length) raf = requestAnimationFrame(loop); else { loop.t = 0; g2.clearRect(0, 0, innerWidth, innerHeight); }
+    if (parts.length) raf = requestAnimationFrame(loop); else { loop.t = 0; wipe(); cv.style.display = 'none'; }
   }
-  const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  const kick = () => { if (cv) cv.style.display = 'block'; if (!raf) raf = requestAnimationFrame(loop); };
 
   function show(lv, big) {
     if (reduced()) return;
