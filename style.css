@@ -744,3 +744,26 @@ dialog select[data-pty-sel]{font:inherit;padding:4px 8px;border:2px solid var(--
 .pb-fb{min-height:28px;margin:8px 0;font-weight:900;color:#c24a1a}
 .pb-big{font-size:30px;font-weight:900;margin:6px 0}.pb-note{font-size:14px;color:var(--ink2)}
 .pty-combo:not(.on){visibility:hidden}
+
+/* ---- 筆算の小数のすき間・まちがえた問題の見返し ---- */
+.cg-gap.cg-gap-idle{pointer-events:none;opacity:0}
+.col-board.dragging-dp .cg-gap.cg-gap-idle{opacity:1}
+.cg-c.dpw::before{background:#d9534f;box-shadow:0 0 0 3px #f6d3cb}
+
+.missed-review{margin:16px 0 8px;text-align:left;border:2px solid #d9bf9a;border-radius:var(--r);background:#fffaf1;padding:10px 14px;box-shadow:0 3px 0 #ead7bb}
+.missed-review>summary{cursor:pointer;font-weight:900;font-size:1.02rem;min-height:36px;align-content:center;color:#5b4333}
+.missed-list{list-style:none;margin:10px 0 2px;padding:0;display:grid;gap:10px}
+.missed-card{border:1.5px solid #e4cda9;border-radius:14px;background:#fffdf8;padding:10px 12px}
+.missed-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.missed-no{flex:none;font-size:.78rem;font-weight:900;background:#f3dfbe;color:#5b4333;border-radius:999px;padding:2px 9px}
+.missed-q{margin:0!important;font-weight:900;font-size:.98rem;line-height:1.45;overflow-wrap:anywhere}
+.missed-fig{margin:6px auto;max-width:220px}
+.missed-fig svg{display:block;width:100%;height:auto}
+.missed-ans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0}
+.missed-ans>div{border-radius:10px;padding:6px 9px}
+.missed-ans dt{font-size:.74rem;font-weight:700;opacity:.85;margin-bottom:2px}
+.missed-ans dd{margin:0;font-weight:900;font-size:.96rem;overflow-wrap:anywhere}
+.missed-yours{background:#fbe4dd;border:1px solid #e6b8ac;color:#8e3422}
+.missed-right{background:#e7efd5;border:1px solid #b9c99b;color:#2f5e3f}
+.missed-exp{margin:6px 0 0!important;font-size:.86rem;line-height:1.55;color:#5b4333;border-top:1px dashed #e4cda9;padding-top:6px}
+@media (max-width:420px){.missed-ans{grid-template-columns:1fr}}

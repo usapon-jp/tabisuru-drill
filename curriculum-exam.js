@@ -133,6 +133,9 @@
     }
     let [a, b] = fr(r), [c, d] = fr(r);
     if (kind === 'add' || kind === 'sub') {
+      if (kind === 'add') {
+        while (lcm(b, d) / gcd(a * lcm(b, d) / b + c * lcm(b, d) / d, lcm(b, d)) === 1) { [a, b] = fr(r); [c, d] = fr(r); }
+      }
       if (kind === 'sub') { if (a * d < c * b) [a, b, c, d] = [c, d, a, b]; if (a * d === c * b) { a = 1; b = 2; c = 1; d = 3; } }
       const L = lcm(b, d), na = a * L / b, nc = c * L / d, T = kind === 'add' ? na + nc : na - nc, op = kind === 'add' ? '＋' : '－';
       const h = (k) => `${k === 0 ? a : c} × ${L / (k === 0 ? b : d)}（分母を ${L} にそろえる）`;
@@ -142,9 +145,10 @@
     }
     if (kind === 'mul') {
       const rd = red(a * c, b * d), ls = [[{ f: [a, b] }, { o: '×' }, { f: [c, d] }, { o: '＝' }, { f: [a * c, b * d], i: [`分子どうし： ${a} × ${c}`, `分母どうし： ${b} × ${d}`] }]];
-      if (rd.length) ls.push([{ o: '＝' }, ...rd]);
+      if (rd.length) ls.push(rd);
       return fo({ q: `${a}/${b} × ${c}/${d} ＝`, n: frac(a * c, b * d), col: B(ls), e: `分子どうし・分母どうしをかけて約分。${frac(a * c, b * d)}` });
     }
+    while ((b * c) / gcd(a * d, b * c) === 1) { [a, b] = fr(r); [c, d] = fr(r); }
     return fo({ q: `${a}/${b} ÷ ${c}/${d} ＝`, n: frac(a * d, b * c), col: B([
       [{ f: [a, b] }, { o: '÷' }, { f: [c, d] }, { o: '＝' }, { f: [a, b] }, { o: '×' }, { f: [d, c], i: ['わる数の 分子と分母を入れかえる', 'わる数の 分子と分母を入れかえる'] }],
       [{ o: '＝' }, { f: [a * d, b * c], i: [`分子どうし： ${a} × ${d}`, `分母どうし： ${b} × ${c}`] }, ...red(a * d, b * c)]]), e: `わる数をひっくり返してかける。${frac(a * d, b * c)}` });
@@ -446,13 +450,20 @@
       ];
     }],
     ['おうぎ形', (r) => {
-      const rr = pick(r, [2, 4, 6, 10]), [deg, fr] = pick(r, [[90, '1/4'], [180, '1/2'], [270, '3/4'], [60, '1/6'], [120, '1/3']]);
-      const [d2, f2] = pick(r, [[90, 4], [180, 2], [60, 6], [120, 3]]);
+      const cleanSector = (rad, angle) => (314 * rad * rad * angle) % 360 === 0;
+      const pickRadius = (angle) => {
+        const cands = [2, 4, 6, 10].filter((rad) => cleanSector(rad, angle));
+        return pick(r, cands.length ? cands : [6]);
+      };
+      const [deg, fr] = pick(r, [[90, '1/4'], [180, '1/2'], [270, '3/4'], [60, '1/6'], [120, '1/3']]);
+      const rr = pickRadius(deg);
+      const [d2, f2] = pick(r, [[90, 4], [180, 2], [60, 6], [120, 3]].filter(([a]) => a !== deg));
+      const r2 = pickRadius(d2);
       return [
         N(`中心角${deg}°は、円全体（360°）の何分の何？（分数で）`, fr, `${deg}÷360 を約分しよう。`, `${deg}÷360＝${fr}です。`, { frac: true, svg: sectorFig(rr, deg), alt: `中心角${deg}度のおうぎ形` }),
         N(`この円全体の面積は？（半径${rr}cm、円周率3.14）`, fmt(3.14 * rr * rr), '半径×半径×3.14。', `${rr}×${rr}×3.14＝${fmt(3.14 * rr * rr)}です。`, { svg: sectorFig(rr, deg), alt: `中心角${deg}度のおうぎ形` }),
         N(`このおうぎ形の面積は？（cm²）`, fmt(3.14 * rr * rr * deg / 360), '円の面積×(中心角÷360)。', `${fmt(3.14 * rr * rr)}×${fr}＝${fmt(3.14 * rr * rr * deg / 360)}cm²です。`, { svg: sectorFig(rr, deg), alt: `中心角${deg}度のおうぎ形` }),
-        N(`半径${rr}cm、中心角${d2}°のおうぎ形の面積は？（cm²）`, fmt(3.14 * rr * rr / f2), `円の面積を${f2}でわる。`, `${rr}×${rr}×3.14÷${f2}＝${fmt(3.14 * rr * rr / f2)}cm²です。`, { svg: sectorFig(rr, d2), alt: `中心角${d2}度のおうぎ形` })
+        N(`半径${r2}cm、中心角${d2}°のおうぎ形の面積は？（cm²）`, fmt(3.14 * r2 * r2 / f2), `円の面積を${f2}でわる。`, `${r2}×${r2}×3.14÷${f2}＝${fmt(3.14 * r2 * r2 / f2)}cm²です。`, { svg: sectorFig(r2, d2), alt: `中心角${d2}度のおうぎ形` })
       ];
     }],
     ['犬のひも①（3/4円）', (r) => {

@@ -135,6 +135,7 @@
     const g = kind === 'add' ? add(A, B) : sub(A, B), n = g.cols, last = g.rows.length - 1;
     [[0, padA], [1, padB]].forEach(([r, pad]) => {
       for (let i = 0; i < pad; i++) g.rows[r][n - 1 - i] = { ...g.rows[r][n - 1 - i], dim: true };
+      for (let c = n - dec - 1; c < n; c++) if (!g.rows[r][c].v) put(g, r, c, '0');
       g.rows[r][n - dec].dot = true;
     });
     g.point = { row: last, dec, hint: `小数点をそろえて計算できたね。答えの小数点も、そろえた位置の真下に、ドラッグ！` };
@@ -186,7 +187,8 @@
   function render(g, state) {
     const cells = [];
     g.rows.forEach((row, r) => row.forEach((cell, c) => {
-      const line = (g.lines.includes(r) || cell.ln ? ' ln' : '') + (state.dp && state.dp.r === r && state.dp.c === c || cell.dot ? ' dpl' : '') + (cell.mid ? ' mid' : '');
+      const hasDp = state.dp && state.dp.r === r && state.dp.c === c;
+      const line = (g.lines.includes(r) || cell.ln ? ' ln' : '') + (hasDp || cell.dot ? ' dpl' : '') + (hasDp && state.dpWrong ? ' dpw' : '') + (cell.mid ? ' mid' : '');
       if (cell.k !== undefined) {
         const k = cell.k, val = state.vals[k];
         const filled = val !== undefined && val !== '';

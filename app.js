@@ -476,7 +476,7 @@
     if (!items.length) return go('home');
     const key = today();
     Party.reset();
-    run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null,
+    run = { s, mode, items, i: 0, ok: 0, starsGot: 0, wrong: [], missed: [], locked: false, order: [], unitId: unitId || null, retry: false, last: null,
       studyStarted: null, outfitsEarned: [], trophiesBefore: J.earned(st), coinsBefore: J.coinsEarned(st), questBefore: { key, earned: J.hasSeal(st.journey[key]) } };
     go('quiz');
   }
@@ -551,7 +551,7 @@
       if (ok) {
         run.ok++; run.starsGot++; st.stars++; st.review = st.review.filter((id) => id !== q.id);
         if (q.era) { const f = G().flatMap((g) => g.units).filter((u) => u.ids.includes(q.id)); f.forEach((u) => { const e = st.unit[u.id] = st.unit[u.id] || { right: [], pass: false }; if (!e.right.includes(q.id)) e.right.push(q.id); }); }
-      } else { run.wrong.push(q.id); if (!st.review.includes(q.id)) st.review.push(q.id); }
+      } else { run.wrong.push(q.id); run.missed.push({ num: run.i + 1, q, yours: q.c[chosen], correct: q.c[q.a] }); if (!st.review.includes(q.id)) st.review.push(q.id); }
     }
     if (!run.retry || outfit) save();
     run.last = { q, ok, retried: run.retry, chosen: q.c[chosen] };
@@ -616,7 +616,8 @@
       <div class="paper"><div class="metrics"><div><b>${r.ok} / ${n}</b><small>正解</small></div><div><b>★ ${r.starsGot}</b><small>今回の星</small></div><div><b>★ ${st.stars}</b><small>ぜんぶの星</small></div></div></div>
       <div class="note">${msg}</div>
       ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
-      <div class="acts">${again}${revN ? `<button class="go y" data-review>復習 ${revN}問</button>` : ''}${toList}<button class="go y" data-go="home">表紙へ</button>${Party.bonusBtn(perfect)}</div></div>`;
+      <div class="acts">${again}${revN ? `<button class="go y" data-review>復習 ${revN}問</button>` : ''}${toList}<button class="go y" data-go="home">表紙へ</button>${Party.bonusBtn(perfect)}</div>
+      ${missedReviewHtml(r.missed)}</div>`;
     beep(r.ok >= Math.ceil(n * 0.75) ? 'clear' : 'ng');
     Party.finale(perfect);
   }
@@ -772,7 +773,31 @@
   const colAuto = () => st.settings.colAuto !== false;
   const colEmpty = (c) => c.q.steps.map((_, k) => k).filter((k) => c.vals[k] === undefined || c.vals[k] === '');
   const colComplete = (c) => !colEmpty(c).length && (!c.q.point || c.gap !== null);
-  function colStart(q) { memoInit(); run.col = { q: q.col, sel: 0, hint: false, vals: [], status: [], miss: 0, done: false, gap: null, dp: null }; colDraw(); }
+  function colPos(g) {
+    const pos = [];
+    g.rows.forEach((row, r) => row.forEach((cell, c) => { if (cell.k !== undefined) pos[cell.k] = { r, c }; }));
+    return pos;
+  }
+  function colIsRtlFin(g, fk) {
+    if (fk.length <= 1) return false;
+    const pos = colPos(g), r0 = pos[fk[0]]?.r;
+    return fk.every((k, i) => pos[k]?.r === r0 && (i === 0 || pos[fk[i - 1]].c > pos[k].c));
+  }
+  function colUserAnswer(c) {
+    const g = c.q, pos = colPos(g), fin = g.fin || g.steps.map((_, k) => k);
+    const cells = fin.map((k) => ({ k, ...pos[k] })).filter((x) => x.r !== undefined);
+    const rows = [...new Set(cells.map((x) => x.r))].sort((a, b) => a - b);
+    if (rows.length === 2) {
+      const top = cells.filter((x) => x.r === rows[0]).sort((a, b) => a.c - b.c).map((x) => c.vals[x.k] ?? '□').join('');
+      const bot = cells.filter((x) => x.r === rows[1]).sort((a, b) => a.c - b.c).map((x) => c.vals[x.k] ?? '□').join('');
+      return `${top}/${bot}`;
+    }
+    cells.sort((a, b) => a.r - b.r || a.c - b.c);
+    const digits = cells.map((x) => c.vals[x.k] ?? '□').join('');
+    if (g.point && c.gap !== null) return digits.slice(0, c.gap) + '.' + digits.slice(c.gap);
+    return digits;
+  }
+  function colStart(q) { memoInit(); run.col = { q: q.col, sel: 0, dir: 1, hint: false, vals: [], status: [], miss: 0, done: false, gap: null, dp: null, dpWrong: false }; colDraw(); }
   function colPointInfo(c) {
     const P = c.q.point;
     if (!P) return;
@@ -803,13 +828,14 @@
   }
   function colGaps() {
     const c = run.col, board = $('[data-col-board]'), cg = board.querySelector('.cg'), P = c.q.point;
-    const cols = c.pointCols;
+    const cols = c.pointCols, idle = colEmpty(c).length > 0;
     const cells = [...cg.children], br = board.getBoundingClientRect();
-    for (let i = 0; i <= cols.length; i++) {
-      const cell = cells[P.row * c.q.cols + (i < cols.length ? cols[i] : cols[cols.length - 1])], r = cell.getBoundingClientRect();
+    const start = c.gapAns === 0 ? 0 : 1;
+    for (let i = start; i < cols.length; i++) {
+      const cell = cells[P.row * c.q.cols + cols[i]], r = cell.getBoundingClientRect();
       const el = document.createElement('button');
-      el.className = 'cg-gap'; el.dataset.gap = i; el.setAttribute('aria-label', `${i}番目のすき間`);
-      el.style.cssText = `left:${(i < cols.length ? r.left : r.right) - br.left - 11}px;top:${r.top - br.top}px;height:${r.height}px`;
+      el.className = 'cg-gap' + (idle ? ' cg-gap-idle' : ''); el.dataset.gap = i; el.setAttribute('aria-label', `${i}番目のすき間`);
+      el.style.cssText = `left:${r.left - br.left - 11}px;top:${r.top - br.top}px;height:${r.height}px`;
       board.appendChild(el);
     }
   }
@@ -822,13 +848,25 @@
   }
   function colSelect(k) {
     if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done) return;
-    run.col.sel = k; run.col.hint = false; colDraw();
+    const c = run.col, pos = colPos(c.q);
+    // 右→左の行で左側のマスを選んだときは、右どなりが空なら左→右へ順に進める
+    const rtlLeft = k > 0 && pos[k] && pos[k - 1] && pos[k].r === pos[k - 1].r && pos[k - 1].c > pos[k].c && (c.vals[k - 1] === undefined || c.vals[k - 1] === '');
+    c.sel = k; c.dir = rtlLeft ? -1 : 1; c.hint = false; colDraw();
   }
   function colSet(k, ch) {
     if (view !== 'course-quiz' || !run?.col || run.locked || run.col.done || k === undefined) return;
     const c = run.col;
     c.vals[k] = ch; c.sel = k; c.hint = false;
-    const empty = colEmpty(c), after = empty.find((x) => x > k) ?? empty[0];
+    const empty = colEmpty(c);
+    let after;
+    if (c.dir === -1) {
+      const pos = colPos(c.q), row = pos[k]?.r;
+      const rightEmpty = empty.filter((x) => x < k && pos[x]?.r === row);
+      if (rightEmpty.length) after = rightEmpty[rightEmpty.length - 1];
+      else { c.dir = 1; after = empty.find((x) => x > k) ?? empty[0]; }
+    } else {
+      after = empty.find((x) => x > k) ?? empty[0];
+    }
     if (after !== undefined) c.sel = after;
     beep('tick'); buzz(true);
     colDraw();
@@ -846,15 +884,16 @@
     if (!c || c.done || run.locked || !colComplete(c)) return;
     c.done = true;
     const fin = new Set(c.q.fin || c.q.steps.map((_, k) => k));
-    // 答えの行を、読む順（左から）に入れてしまった場合も正解にする
+    // 右→左の答え行を、読む順（左から）に入れてしまった場合も正解にする
     const fk = [...fin].sort((x, y) => x - y);
-    if (fk.length > 1 && fk.some((k) => c.vals[k] !== c.q.steps[k].ans) && fk.every((k, i) => c.vals[k] === c.q.steps[fk[fk.length - 1 - i]].ans)) fk.forEach((k) => { c.vals[k] = c.q.steps[k].ans; });
+    if (colIsRtlFin(c.q, fk) && fk.some((k) => c.vals[k] !== c.q.steps[k].ans) && fk.every((k, i) => c.vals[k] === c.q.steps[fk[fk.length - 1 - i]].ans)) fk.forEach((k) => { c.vals[k] = c.q.steps[k].ans; });
+    run.chosenText = colUserAnswer(c);
     let finalOk = true, wrong = 0;
     c.q.steps.forEach((s, k) => {
       if (c.vals[k] === s.ans) { c.status[k] = 'ok'; run.stat.combo++; run.stat.pts += 10 * Math.min(run.stat.combo, 10); }
-      else { c.status[k] = 'miss'; c.vals[k] = s.ans; wrong++; run.stat.combo = 0; if (fin.has(k)) finalOk = false; }
+      else { c.status[k] = 'miss'; wrong++; run.stat.combo = 0; if (fin.has(k)) finalOk = false; }
     });
-    if (c.q.point && c.gap !== c.gapAns) { finalOk = false; wrong++; c.gap = c.gapAns; run.stat.combo = 0; }
+    if (c.q.point && c.gap !== c.gapAns) { finalOk = false; wrong++; c.dpWrong = true; run.stat.combo = 0; }
     run.stat.miss += wrong ? 1 : 0;
     c.sel = -1;
     c.miss = finalOk ? 0 : 1;
@@ -883,7 +922,7 @@
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       document.querySelectorAll('.cg-c.hot').forEach((n) => n.classList.remove('hot'));
       if (!fl) return;
-      fl.remove(); window.__keyDragAt = Date.now();
+      fl.remove(); window.__keyDragAt = Date.now(); window.__keyDragKey = ch;
       const t = e.type === 'pointerup' ? cellAt(e.clientX, e.clientY) : null;
       if (t) colSet(Number(t.dataset.cell), ch);
     };
@@ -893,6 +932,8 @@
     const chip = ev.target.closest('[data-dpchip]');
     if (!chip || !run?.col) return;
     ev.preventDefault();
+    const board = $('[data-col-board]');
+    board?.classList.add('dragging-dp');
     const fl = document.createElement('div');
     fl.className = 'dp-float'; fl.textContent = '．';
     document.body.appendChild(fl);
@@ -908,6 +949,7 @@
     };
     const up = (e) => {
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      board?.classList.remove('dragging-dp');
       const n = nearest(e.clientX, e.clientY); fl.remove();
       window.__dpAt = Date.now();
       if (n && e.type === 'pointerup') colPlace(Number(n.dataset.gap));
@@ -956,7 +998,8 @@
   };
   function numCorrect(q, text) {
     const got = numValue(text), want = numValue(q.ans);
-    if (!got || !want || Math.abs(got.v - want.v) > 1e-9) return false;
+    const tol = got?.b && want?.b ? 1e-9 : 0.001;
+    if (!got || !want || Math.abs(got.v - want.v) >= tol) return false;
     if (got.b) { const g = (x, y) => (y ? g(y, x % y) : x); if (g(got.a, got.b) !== 1) return false; }
     return true;
   }
@@ -1052,6 +1095,7 @@
     const p = run.position, q = run.items[run.i];
     const slots = D.diagrams[q.diagram].slots.map(([id]) => id);
     if (!slots.every((id) => p.placed[id])) return;
+    run.chosenText = D.diagrams[q.diagram].slots.map(([id, , , label]) => `${label.split('。')[0]}：${D.contents(q.diagram, p.placed[id])[1]}`).join(' ／ ');
     p.fixed = slots.filter((id) => p.placed[id] === id);
     p.wrong = slots.filter((id) => p.placed[id] !== id);
     p.selected = '';
@@ -1072,7 +1116,7 @@
     if (session.answers.length === run.i) {
       const day = today(), id = q.concept || q.id;
       mastered = C.learn(st.course, q, ok, day, !run.course.station?.items.includes(q.id));
-      session.answers.push({ ok, mastered });
+      session.answers.push({ ok, mastered, ...(ok ? {} : { yours: run.chosenText || '' }) });
       J.answer(st, day, ok, run.s);
       if (ok) {
         run.ok++;
@@ -1137,9 +1181,7 @@
       updatePlacement();
       answer = '図に正しい配置を出したよ。';
     } else if (q.col) {
-      answer = `正解は「${q.ans}」です。`;
-      const shown = run, at = run.i;
-      setTimeout(() => { const nb = $('[data-course-next]'); if (run === shown && run.i === at && view === 'course-quiz' && nb && !nb.hidden && !nb.disabled) nb.click(); }, 1900);
+      answer = `${run.chosenText ? `あなたの答え「${run.chosenText}」はまちがい。` : ''}正解は「${q.ans}」です。`;
     } else if (q.num) {
       $('#numval').innerHTML = `<span>${esc(q.ans)}${esc(q.u || '')}</span>`;
       $('#numval').classList.remove('is-wrong');
@@ -1192,6 +1234,25 @@
     if (st.settings.speak) readQuestion();
   }
 
+  const courseCorrectText = (q) => q.diagram
+    ? D.diagrams[q.diagram].slots.map(([id, , , label]) => `${label.split('。')[0]}：${D.contents(q.diagram, id)[1]}`).join(' ／ ')
+    : q.num || q.col ? `${q.ans}${q.u || ''}` : q.c[q.a];
+  function missedReviewHtml(list) {
+    if (!list || !list.length) return '';
+    return `<details class="missed-review" open>
+      <summary>📝 まちがえた問題を見返す（${list.length}問）</summary>
+      <ol class="missed-list">${list.map(({ num, q, yours, correct }) => `<li class="missed-card">
+        <div class="missed-head"><span class="missed-no">第${num}問</span><p class="missed-q">${q.drill && !q.col ? esc(q.q).replace(/(\d+)\/(\d+)/g, '<span class="frac"><span>$1</span><span>$2</span></span>') : esc(q.q)}</p></div>
+        ${q.svg ? `<div class="missed-fig" role="img" aria-label="${esc(q.alt || '図')}">${q.svg}</div>` : ''}
+        <dl class="missed-ans">
+          <div class="missed-yours"><dt>あなたの答え</dt><dd>${esc(yours || '（きろくなし）')}</dd></div>
+          <div class="missed-right"><dt>せいかい</dt><dd>${esc(correct)}</dd></div>
+        </dl>
+        ${q.e ? `<p class="missed-exp"><b>解説：</b>${esc(q.e)}</p>` : ''}
+      </li>`).join('')}</ol>
+    </details>`;
+  }
+
   async function courseResult() {
     const r = run, { route, station, session, review, key } = r.course;
     const day = today();
@@ -1228,6 +1289,9 @@
     }
     const next = !review && C.nextStation(st.course, route, station.id);
     const mastered = session.answers.filter((answer) => answer.mastered).length;
+    const missed = r.items.map((q, idx) => ({ num: idx + 1, q, ans: session.answers[idx] }))
+      .filter((x) => x.ans && !x.ans.ok)
+      .map(({ num, q, ans }) => ({ num, q, yours: ans.yours || '', correct: courseCorrectText(q) }));
     const trophies = J.earned(st).filter((name) => !r.trophiesBefore.includes(name));
     const gotSeal = J.hasSeal(st.journey[day]) && (r.questBefore.key !== day || !r.questBefore.earned);
     const rewards = `${gotSeal ? '<li>★ クエストシールをゲット！</li>' : ''}${coinLine(r)}${trophies.map((name) => `<li>🏆 ${name} をゲット！</li>`).join('')}${r.outfitsEarned.map((key) => `<li>🎁 ${Avatar.looks[key].place}のおみやげ　<button class="link" data-outfit-open="${key}">${Avatar.looks[key].name}を着てみる</button></li>`).join('')}`;
@@ -1239,7 +1303,8 @@
         ${r.goal && r.elapsed ? `<p class="time-line">⏱ タイム <b>${clock(r.elapsed)}</b>　もくひょう ${clock(r.goal)}　${r.goalHit ? '<b class="goal-ok">もくひょう たっせい！</b>' : ''}${r.bestMs ? `<br>ベスト ${clock(r.bestMs)}${r.newBest ? '　<b class="goal-ok">ベスト こうしん！</b>' : ''}` : ''}</p>` : ''}</div>
       ${rewards ? `<ul class="result-rewards" aria-label="今回のごほうび">${rewards}</ul>` : ''}
       <div class="acts">${next ? `<button class="go" data-course-more="${next.id}">もう一駅</button>` : ''}
-        <button class="go y" data-course-exit>ここまで</button>${Party.bonusBtn(r.items.length > 0 && r.ok === r.items.length)}</div></div>`;
+        <button class="go y" data-course-exit>ここまで</button>${Party.bonusBtn(r.items.length > 0 && r.ok === r.items.length)}</div>
+      ${missedReviewHtml(missed)}</div>`;
     $('.course-result .go').focus({ preventScroll: true });
     Party.finale(r.items.length > 0 && r.ok === r.items.length);
   }
@@ -1385,7 +1450,10 @@
   document.addEventListener('keydown', (e) => {
     if (view !== 'course-quiz' || !run || e.ctrlKey || e.metaKey || e.altKey) return;
     const q = run.items[run.i];
-    if (q?.col && (/^[0-9]$/.test(e.key) || e.key === 'Backspace' || (e.key === 'Enter' && !colAuto())) && !document.querySelector('dialog[open]')) { e.preventDefault(); return e.key === 'Enter' ? colJudge() : colInput(e.key === 'Backspace' ? '⌫' : e.key); }
+    if (q?.col && !document.querySelector('dialog[open]')) {
+      if (e.key === 'Enter' && run.locked) { const next = $('[data-course-next]'); if (next && !next.hidden && !next.disabled) { e.preventDefault(); next.click(); } return; }
+      if (/^[0-9]$/.test(e.key) || e.key === 'Backspace' || (e.key === 'Enter' && !colAuto())) { e.preventDefault(); return e.key === 'Enter' ? colJudge() : colInput(e.key === 'Backspace' ? '⌫' : e.key); }
+    }
     if (!q?.num || document.querySelector('dialog[open]')) return;
     if (/^[0-9./]$/.test(e.key) && !run.locked) { e.preventDefault(); return numInput(e.key === '/' && !q.frac ? '' : e.key === '.' && q.frac ? '' : e.key); }
     if (e.key === 'Backspace' && !run.locked) { e.preventDefault(); return numInput('⌫'); }
@@ -1557,7 +1625,7 @@
       return go(run.i >= run.items.length ? 'course-result' : 'course-quiz');
     }
     if ('courseRetry' in d && run?.course && run.locked) return retryCourse();
-    if ('colkey' in d) { if (Date.now() - (window.__keyDragAt || 0) < 400) return; return colInput(d.colkey); }
+    if ('colkey' in d) { if (Date.now() - (window.__keyDragAt || 0) < 120 && window.__keyDragKey === d.colkey) return; return colInput(d.colkey); }
     if ('num' in d) return numInput(d.num);
     if ('courseSubmit' in d) return run?.items?.[run.i]?.num ? submitNum() : submitPlacement();
     if (d.courseMore || 'courseExit' in d) return leaveCourse(d.courseMore);

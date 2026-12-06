@@ -764,7 +764,7 @@
       if (!run.items.every((id) => known(id) && bank[id].s === subjects[route].s && (bank[id].g || 'e') === (subjects[route].grade || 'e'))) continue;
       if (station && (!station.items.every((id) => run.items.some((x) => (bank[x].concept || x) === id)) || run.items.length > station.items.length + 1)) continue;
       const answers = Array.isArray(run.answers) ? run.answers.slice(0, run.items.length).filter((a) => typeof a?.ok === 'boolean').map((a) => ({
-        ok: a.ok, mastered: a.mastered === true
+        ok: a.ok, mastered: a.mastered === true, ...(typeof a.yours === 'string' && a.yours ? { yours: a.yours.slice(0, 200) } : {})
       })) : [];
       if (run.finalized === true && answers.length === run.items.length) continue;
       result.active[k] = { items: run.items.slice(), answers, finalized: false };
