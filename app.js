@@ -1575,7 +1575,18 @@
   }
   function say(html) { const f = $('#fb'); if (f && run && !run.locked) f.innerHTML = `<div class="msg">${html}</div>`; }
 
-  Party.init({ st: () => st, save, ctx: () => ctx(), note, party: () => st.party, today, streak: () => J.streak(st, today()), addCoins: (n) => { st.cover.bonus += n; }, addStars: (n) => { st.stars += n; }, pool: () => Object.values(byId).filter((q) => q && Array.isArray(q.c) && Number.isInteger(q.a) && q.q && !q.diagram && !q.num && !q.col && !q.drill && !q.img && !q.figure && inGrade(q)), shuffle, esc, beep, buzz, onMode: (m) => { if (m === 'quiet') { bgmStop(); stopSpeak(); } else if (st.settings.bgm) bgmStart(); } });
+  const bonusPool = () => {
+    const base = Object.values(byId).filter((q) => q && Array.isArray(q.c) && q.c.length >= 2 && Number.isInteger(q.a) && q.q && !q.diagram && !q.num && !q.col && !q.drill && !q.img && !q.figure && !q.svg);
+    const subj = run?.s;
+    if (subj) {
+      const sameGradeSubj = base.filter((q) => q.s === subj && inGrade(q));
+      if (sameGradeSubj.length >= 8) return sameGradeSubj;
+      const anyGradeSubj = base.filter((q) => q.s === subj);
+      if (anyGradeSubj.length >= 8) return anyGradeSubj;
+    }
+    return base.filter((q) => inGrade(q));
+  };
+  Party.init({ st: () => st, save, ctx: () => ctx(), note, party: () => st.party, today, streak: () => J.streak(st, today()), addCoins: (n) => { st.cover.bonus += n; }, addStars: (n) => { st.stars += n; }, pool: bonusPool, shuffle, esc, beep, buzz, onMode: (m) => { if (m === 'quiet') { bgmStop(); stopSpeak(); } else if (st.settings.bgm) bgmStart(); } });
 
   // ---- イベント ----
   document.addEventListener('click', (e) => {
