@@ -17,12 +17,6 @@
      "name": "ワーク",
      "pages": "p.63",
      "minutes": 15
-    },
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.98〜99",
-     "minutes": 15
     }
    ]
   },
@@ -31,21 +25,15 @@
    "sets": {},
    "work": [
     {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.96〜97",
-     "minutes": 20
-    },
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.100〜101",
-     "minutes": 20
-    },
-    {
      "subject": "算数",
      "name": "ワーク",
      "pages": "p.122〜123",
+     "minutes": 20
+    },
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.96〜97",
      "minutes": 20
     }
    ]
@@ -55,22 +43,22 @@
    "sets": {},
    "work": [
     {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.102〜103",
-     "minutes": 20
-    },
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.104〜105",
-     "minutes": 20
-    },
-    {
      "subject": "算数",
      "name": "ワーク",
      "pages": "p.124〜125",
      "minutes": 20
+    },
+    {
+     "subject": "理科",
+     "name": "ワーク",
+     "pages": "p.92〜93",
+     "minutes": 15
+    },
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.98〜99",
+     "minutes": 15
     }
    ]
   },
@@ -79,22 +67,16 @@
    "sets": {},
    "work": [
     {
-     "subject": "国語",
+     "subject": "算数",
      "name": "ワーク",
-     "pages": "p.106〜107",
-     "minutes": 15
-    },
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.108〜109",
+     "pages": "p.126〜127",
      "minutes": 20
     },
     {
-     "subject": "理科",
+     "subject": "国語",
      "name": "ワーク",
-     "pages": "p.92〜93",
-     "minutes": 15
+     "pages": "p.100〜101",
+     "minutes": 20
     }
    ]
   },
@@ -103,21 +85,21 @@
    "sets": {},
    "work": [
     {
-     "subject": "国語",
+     "subject": "算数",
      "name": "ワーク",
-     "pages": "p.110〜111",
+     "pages": "p.128〜129",
+     "minutes": 20
+    },
+    {
+     "subject": "理科",
+     "name": "ワーク",
+     "pages": "p.94〜95",
      "minutes": 15
     },
     {
      "subject": "国語",
      "name": "ワーク",
-     "pages": "p.112〜113",
-     "minutes": 20
-    },
-    {
-     "subject": "算数",
-     "name": "ワーク",
-     "pages": "p.126〜127",
+     "pages": "p.102〜103",
      "minutes": 20
     }
    ]
@@ -127,22 +109,16 @@
    "sets": {},
    "work": [
     {
-     "subject": "国語",
+     "subject": "算数",
      "name": "ワーク",
-     "pages": "p.114〜115",
+     "pages": "p.130〜131",
      "minutes": 20
     },
     {
      "subject": "国語",
      "name": "ワーク",
-     "pages": "p.116〜117",
+     "pages": "p.104〜105",
      "minutes": 20
-    },
-    {
-     "subject": "理科",
-     "name": "ワーク",
-     "pages": "p.94〜95",
-     "minutes": 15
     }
    ]
   },
@@ -150,48 +126,6 @@
    "photo": true,
    "sets": {},
    "work": [
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.118〜119",
-     "minutes": 20
-    },
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.120〜121",
-     "minutes": 20
-    },
-    {
-     "subject": "算数",
-     "name": "ワーク",
-     "pages": "p.128〜129",
-     "minutes": 20
-    },
-    {
-     "subject": "算数",
-     "name": "ワーク",
-     "pages": "p.130〜131",
-     "minutes": 20
-    }
-   ]
-  },
-  "2026-12-20": {
-   "photo": true,
-   "sets": {},
-   "work": [
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.122〜123",
-     "minutes": 20
-    },
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.124〜125",
-     "minutes": 15
-    },
     {
      "subject": "算数",
      "name": "ワーク",
@@ -203,6 +137,30 @@
      "name": "ワーク",
      "pages": "p.96",
      "minutes": 10
+    },
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.106〜107",
+     "minutes": 15
+    }
+   ]
+  },
+  "2026-12-20": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "算数",
+     "name": "ワーク",
+     "pages": "p.134〜136",
+     "minutes": 25
+    },
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.108〜109",
+     "minutes": 20
     }
    ]
   },
@@ -213,20 +171,8 @@
     {
      "subject": "国語",
      "name": "ワーク",
-     "pages": "p.126〜127",
+     "pages": "p.110〜111",
      "minutes": 15
-    },
-    {
-     "subject": "国語",
-     "name": "ワーク",
-     "pages": "p.128",
-     "minutes": 10
-    },
-    {
-     "subject": "算数",
-     "name": "ワーク",
-     "pages": "p.134〜135",
-     "minutes": 20
     }
    ]
   },
@@ -235,10 +181,94 @@
    "sets": {},
    "work": [
     {
-     "subject": "算数",
+     "subject": "国語",
      "name": "ワーク",
-     "pages": "p.136",
-     "minutes": 10
+     "pages": "p.112〜113",
+     "minutes": 20
+    }
+   ]
+  },
+  "2026-12-23": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.114〜115",
+     "minutes": 20
+    }
+   ]
+  },
+  "2026-12-24": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.116〜117",
+     "minutes": 20
+    }
+   ]
+  },
+  "2026-12-25": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.118〜119",
+     "minutes": 20
+    }
+   ]
+  },
+  "2026-12-26": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.120〜121",
+     "minutes": 20
+    }
+   ]
+  },
+  "2026-12-27": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.122〜123",
+     "minutes": 20
+    }
+   ]
+  },
+  "2026-12-28": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.124〜125",
+     "minutes": 15
+    }
+   ]
+  },
+  "2026-12-29": {
+   "photo": true,
+   "sets": {},
+   "work": [
+    {
+     "subject": "国語",
+     "name": "ワーク",
+     "pages": "p.126〜128",
+     "minutes": 20
     }
    ]
   }
