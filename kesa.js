@@ -1,0 +1,445 @@
+// けさの40分：漢字→計算→社会→理科を10分ずつ。おわったら、その日のワークを目標時間のタイマーで。
+// 問題とワークの予定は kesa-plan.json（宿題範囲の写真から作る）。写真がまだの日は練習問題で進める。
+// ご褒美は、たびするドリルのいつものプロフィール（たびの手帳・コイン・クエストシール）に入る。
+// ミッケのおへや（同じ usapon-jp.github.io）の受験生モードは、kesa-log-v1 を読んで、できた日に印をつける。
+(() => {
+  'use strict';
+  const J = window.PD_JOURNEY;
+  const KEY2 = 'tabisuru-drill-v2', LOCK = KEY2 + ':save', RUN = 'kesa-run-v1', LOG = 'kesa-log-v1', POOL = 'kesa-pool-v1';
+  const SEC_MS = 10 * 60000;
+  const SECS = [
+    { k: 'kanji', name: '漢字', subj: 'lang', cls: 'c-kanji' },
+    { k: 'keisan', name: '計算', subj: 'math', cls: 'c-keisan' },
+    { k: 'shakai', name: '社会', subj: 'soc', cls: 'c-shakai' },
+    { k: 'rika', name: '理科', subj: 'sci', cls: 'c-rika' }
+  ];
+  // 1問のめやす（秒）は、問題の中身から決める。問題ごとの t や、kesa-plan.json の日ごとの target があればそちらを使う。
+  const FRAC = /\d+\/\d+/;
+  function autoTarget(q, k) {
+    const text = String(q.q || ''), len = text.length;
+    if (k === 'kanji') return /読み/.test(text) ? 20 : 30;              // 読みは20秒、書きは30秒
+    if (k === 'keisan') {
+      if (FRAC.test(text)) return 60;                                    // 分数は通分があるので1分
+      const ops = (text.match(/[＋+−\-×÷]/g) || []).length;
+      const base = ops >= 3 ? 60 : ops === 2 ? 45 : 30;                  // 式が長いほど長め
+      return /\d\.\d/.test(text) ? Math.max(base, 45) : base;             // 小数は筆算があるので45秒から
+    }
+    return len > 50 ? 40 : len > 28 ? 30 : 20;                           // 社会・理科は問題文の長さで
+  }
+  const root = document.getElementById('kesa');
+  const testing = location.hash === '#test';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = (n) => String(n).padStart(2, '0');
+  // 分数は縦に（分子・横線・分母）。「1と2/3」は帯分数。
+  const fr = (n, d) => `<span class="frac" role="math" aria-label="${d}分の${n}"><span>${n}</span><span>${d}</span></span>`;
+  const fmt = (s) => esc(s).replace(/(\d+)と(\d+)\/(\d+)/g, (_, w, n, d) => `<span class="mixed">${w}${fr(n, d)}</span>`).replace(/(\d+)\/(\d+)/g, (_, n, d) => fr(n, d));
+  const today = () => J.dayKey(new Date());
+  const dayLabel = (key) => { const d = J.dateOf(key); return `${d.getMonth() + 1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`; };
+  const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // ---- 予定 ----
+  let plan = { days: {} };
+  const dayPlan = (key) => plan.days?.[key] || null;
+
+  // ---- 写真がまだの日の練習問題 ----
+  const KANJI = [
+    ['「縦断」の読みは？', 'じゅうだん'], ['「推測」の読みは？', 'すいそく'], ['「穀物」の読みは？', 'こくもつ'], ['「沿岸」の読みは？', 'えんがん'],
+    ['「批評」の読みは？', 'ひひょう'], ['「預金」の読みは？', 'よきん'], ['「セン門家」のセンを漢字で', '専'], ['「タン生日」のタンを漢字で', '誕'],
+    ['「ゲキ場」のゲキを漢字で', '劇'], ['「ジュウ断歩道」のジュウを漢字で', '縦'], ['「意見をノべる」のノべるを漢字で', '述べる'], ['「ワスれ物」のワスを漢字で', '忘'],
+    ['「ハイ見する」のハイを漢字で', '拝'], ['「ケイ察」のケイを漢字で', '警'], ['「シ定席」のシを漢字で', '指'], ['「温ダン化」のダンを漢字で', '暖']
+  ].map(([q, a]) => ({ q, a }));
+  const R = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  function calc() {
+    const t = R(0, 4);
+    if (t === 0) { const a = R(12, 48), b = R(2, 9), c = R(3, 9), d = R(2, 6); return { q: `${a * d} ÷ ${d} − ${b} × ${c} ＋ ${c} ＝ ？`, n: String(a - b * c + c) }; }
+    if (t === 1) { const a = R(11, 49) / 10, b = R(2, 9) / 10; return { q: `${a} × ${b} ＝ ？`, n: String(Math.round(a * b * 1000) / 1000) }; }
+    if (t === 2) { const b = R(2, 8) / 100, ans = R(3, 40); return { q: `${Math.round(b * ans * 1000) / 1000} ÷ ${b} ＝ ？`, n: String(ans) }; }
+    if (t === 3) { const x = R(2, 9), y = R(2, 9); return { q: `(${x * 3} ＋ ${y * 3}) ÷ 3 × ${x} ＝ ？`, n: String((x + y) * x) }; }
+    const p = R(2, 6), q = R(p + 1, 9), r = R(2, 6), s = R(r + 1, 9);
+    let num = p * s + r * q, den = q * s; const g = gcd(num, den); num /= g; den /= g;
+    const whole = Math.floor(num / den), rest = num % den;
+    return { q: `${p}/${q} ＋ ${r}/${s} ＝ ？`, a: rest === 0 ? String(whole) : whole ? `${whole}と${rest}/${den}` : `${rest}/${den}`, e: '分母をそろえてからたして、約分しよう。' };
+  }
+  function bank(s) {
+    return shuffle((window.PD_QUESTIONS || []).filter((q) => q.s === s && q.lv >= 1 && Array.isArray(q.c) && !q.img && !q.svg && typeof q.a === 'number')).slice(0, 30)
+      .map((q) => ({ q: q.q, c: q.c, k: q.a, e: q.e }));
+  }
+  // 日付のない宿題範囲の問題（pool）。前回の続きから、めやすの合計が10分になるまで出す。同じ日は同じ問題。
+  function fromPool(key, sec) {
+    const pool = plan.pool?.[sec.k];
+    if (!Array.isArray(pool) || !pool.length) return null;
+    const st = read(POOL) || {};
+    let at = st[sec.k] || { at: 0 };
+    if (at.date !== key) at = { at: at.date ? (at.at + (at.n || 0)) % pool.length : 0, date: key, n: 0 };
+    const list = []; let sum = 0;
+    for (let i = 0; i < pool.length; i++) {
+      const q = pool[(at.at + i) % pool.length], t = Number(q.t) || autoTarget(q, sec.k);
+      if (list.length && sum + t > 600) break;
+      list.push(q); sum += t;
+    }
+    at.n = list.length; st[sec.k] = at; write(POOL, st);
+    return list;
+  }
+  function questionsFor(key, sec) {
+    const own = dayPlan(key)?.sets?.[sec.k];
+    if (Array.isArray(own) && own.length) return { list: own, own: true };
+    const pooled = fromPool(key, sec);
+    if (pooled) return { list: pooled, own: true };
+    // 練習問題は、めやすどおりなら10分で終わる数だけ
+    const fit = (list) => { let sum = 0; return list.filter((q) => (sum += autoTarget(q, sec.k)) <= 600); };
+    if (sec.k === 'kanji') return { list: fit(shuffle(KANJI)), own: false };
+    if (sec.k === 'keisan') return { list: fit(Array.from({ length: 30 }, calc)), own: false };
+    return { list: fit(bank(sec.k === 'rika' ? 'sci' : 'soc')), own: false };
+  }
+
+  // ---- プロフィール（たびするドリルの保存場所に、手帳の数だけ書き足す）----
+  const profiles = () => { const r = read(KEY2); return r?.profiles ? r : { active: null, profiles: {} }; };
+  let saving = Promise.resolve();
+  function withProfile(pid, fn) {
+    if (!pid) return saving;
+    const go = () => {
+      const r = profiles(), p = r.profiles[pid];
+      if (!p) return;
+      p.journey = J.clean(p.journey);
+      fn(p);
+      try { localStorage.setItem(KEY2, JSON.stringify(r)); } catch {}
+    };
+    saving = saving.then(() => (navigator.locks ? navigator.locks.request(LOCK, go) : go())).catch(() => {});
+    return saving;
+  }
+  const dayOf = (pid, key) => { const p = profiles().profiles[pid]; return p ? J.clean(p.journey)[key] : undefined; };
+
+  // ---- 実行中のようす（画面を閉じても続きから）----
+  let run = read(RUN);
+  const save = () => write(RUN, run);
+  function logDay(change) {
+    const log = read(LOG) || {};
+    log[run.date] = { ...(log[run.date] || {}), ...change };
+    write(LOG, log);
+  }
+  function fresh(pid) {
+    const key = today();
+    const day = dayOf(pid, key);
+    run = {
+      v: 1, date: key, pid, len: SEC_MS, phase: 'ready', sec: 0, start: 0, paused: null,
+      lists: {}, own: {}, pos: {}, wrong: {}, ans: null,
+      tally: SECS.map(() => ({ a: 0, c: 0 })),
+      coinsBefore: day ? J.dayCoins(key, day) : 0, sealBefore: day ? J.hasSeal(day) : false,
+      studyAt: 0, work: { i: null, start: 0, paused: null, done: [] }
+    };
+    for (const sec of SECS) { const { list, own } = questionsFor(key, sec); run.lists[sec.k] = list; run.own[sec.k] = own; run.pos[sec.k] = 0; run.wrong[sec.k] = []; }
+    save();
+  }
+
+  const kesaDoneToday = () => Boolean(read(LOG)?.[today()]?.kesa);
+  function defaultPid() {
+    const r = profiles(), ids = Object.keys(r.profiles);
+    return (run?.pid && r.profiles[run.pid] ? run.pid : (r.active && r.profiles[r.active] ? r.active : ids[0])) || null;
+  }
+  // 40分をはじめる。きょう先に終わらせたワークは、そのまま残す。
+  function startKesa(pid, fast) {
+    const keep = run && run.date === today() ? run.work.done : [];
+    fresh(pid); run.work.done = keep;
+    if (fast) { run.test = true; run.len = 60000; }
+    logDay({ started: true });
+    startSection(0);
+  }
+  // ミッケの受験モードから ?go=kesa（けさの40分）や ?go=work&i=0（ワーク）で来たら、すぐ始める
+  function jumpIn() {
+    const q = new URLSearchParams(location.search), go = q.get('go');
+    if (!go) return;
+    history.replaceState(null, '', location.pathname + location.hash);
+    const live = run && run.date === today();
+    if (live && ['run', 'gap'].includes(run.phase)) return; // とちゅうなら続きから
+    if (go === 'kesa') {
+      if (live && kesaDoneToday()) return; // きょうはもう終わっている
+      startKesa(defaultPid(), testing);
+    } else if (go === 'work') {
+      const i = Math.max(0, Number(q.get('i')) || 0);
+      if (!live) { fresh(defaultPid()); if (testing) run.test = true; }
+      if (!workItems()[i] || run.work.done[i]) { if (run.phase === 'ready' || run.phase === 'work') run.phase = 'done'; save(); return; }
+      run.phase = 'work'; run.work = { ...run.work, i, start: now(), paused: null, rang: false }; save();
+      keepAwake(true);
+    }
+  }
+
+  // ---- 音・画面ロック ----
+  let actx = null, lock = null;
+  const unlockAudio = () => { try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} };
+  function chime(times = 2) {
+    try { navigator.vibrate?.([200, 120, 200]); } catch {}
+    if (!actx) return;
+    const notes = [784, 988, 1175];
+    for (let r = 0; r < times; r++) notes.forEach((f, i) => {
+      const t = actx.currentTime + r * 0.75 + i * 0.16, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.65);
+    });
+  }
+  async function keepAwake(on) {
+    try {
+      if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+      if (!on && lock) { await lock.release(); lock = null; }
+    } catch {}
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); keepAwake(['run', 'work'].includes(run?.phase) && !run.paused && !(run.phase === 'work' && run.work.i == null)); } });
+
+  // ---- 時間 ----
+  const now = () => Date.now();
+  const left = () => run.len - ((run.paused ?? now()) - run.start);
+  const workItems = () => dayPlan(run.date)?.work || [];
+  const workLen = (item) => (testing && run.test ? 0.5 : item.minutes || 20) * 60000;
+  const workLeft = () => workLen(workItems()[run.work.i]) - ((run.work.paused ?? now()) - run.work.start);
+  function addStudy() {
+    if (run.phase !== 'run' || run.paused) return;
+    const t = now(), from = Math.max(run.studyAt || run.start, run.start);
+    if (t - from < 30000) return;
+    const to = Math.min(t, from + 60000);
+    run.studyAt = to; save();
+    withProfile(run.pid, (p) => J.study(p, from, to));
+  }
+
+  // ---- 進める ----
+  function startSection(i) {
+    run.sec = i; run.phase = 'run'; run.start = now(); run.studyAt = run.start; run.paused = null; run.ans = null; run.qStart = run.start; run.rang = false; save();
+    keepAwake(true); render();
+  }
+  function endSection() {
+    addStudy();
+    chime(2);
+    if (run.sec < SECS.length - 1) { run.phase = 'gap'; run.gapAt = now(); save(); render(); return; }
+    finishKesa();
+  }
+  async function finishKesa() {
+    const items = run.tally.reduce((s, t) => s + t.a, 0), ok = run.tally.reduce((s, t) => s + t.c, 0);
+    run.phase = 'done'; save();
+    keepAwake(false);
+    logDay({ kesa: true, answered: items, correct: ok });
+    await withProfile(run.pid, (p) => J.record(p, run.date, { s: 'kesa', items: Array(items), ok }));
+    render();
+  }
+  function pause() {
+    if (run.phase === 'run') { if (run.paused) { const d = now() - run.paused; run.start += d; if (run.qStart) run.qStart += d; run.studyAt = Math.max(run.studyAt, now()); run.paused = null; } else { addStudy(); run.paused = now(); } }
+    if (run.phase === 'work') { const w = run.work; if (w.paused) { w.start += now() - w.paused; w.paused = null; } else w.paused = now(); }
+    save(); keepAwake(!(run.paused || run.work.paused)); render();
+  }
+
+  // ---- 問題 ----
+  const sec = () => SECS[run.sec];
+  const current = () => { const k = sec().k, list = run.lists[k]; return list.length ? list[run.pos[k] % list.length] : null; };
+  const norm = (v) => String(v ?? '').normalize('NFKC').replace(/\s+/g, '').replace(/，/g, ',');
+  function answer(correct, extra = {}) {
+    const k = sec().k, i = run.pos[k] % run.lists[k].length;
+    run.ans = { correct, ...extra, took: now() - (run.qStart || now()) };
+    run.tally[run.sec].a++; if (correct) run.tally[run.sec].c++;
+    if (!correct && !run.wrong[k].includes(i)) run.wrong[k].push(i);
+    save();
+    withProfile(run.pid, (p) => J.answer(p, run.date, correct, sec().subj));
+    render();
+  }
+  function next() {
+    const k = sec().k, list = run.lists[k];
+    run.pos[k]++;
+    run.ans = null; run.qStart = now();
+    if (run.pos[k] >= list.length) {
+      // ひと回りしたら、まちがえた問題だけもう一回。それも終わったら、この教科はおしまい。
+      if (run.lap !== k && run.wrong[k].length) {
+        run.lists[k] = run.wrong[k].map((i) => list[i]);
+        run.wrong[k] = []; run.pos[k] = 0; run.lap = k;
+      } else { save(); return endSection(); }
+    }
+    save(); render();
+  }
+
+  // ---- 画面 ----
+  const haniwa = (n, cls = '') => `<img class="haniwa ${cls}" src="img/${n}.png" alt="" decoding="async">`;
+  const dots = () => `<ol class="dots" aria-label="40分の進みぐあい">${SECS.map((s, i) => `<li class="${s.cls}${i < run.sec && ['run', 'gap'].includes(run.phase) || !['run', 'gap', 'ready'].includes(run.phase) && kesaDoneToday() ? ' done' : ''}${i === run.sec && ['run', 'gap'].includes(run.phase) ? ' now' : ''}"><span>${s.name}</span></li>`).join('')}<li class="c-work${run.phase === 'work' ? ' now' : ''}${run.phase === 'finished' ? ' done' : ''}"><span>ワーク</span></li></ol>`;
+  const backLink = '<a class="home-link" href="../mikke-room/index.html">ミッケのおへやへ</a>';
+
+  function viewReady() {
+    const key = today(), dp = dayPlan(key), r = profiles(), ids = Object.keys(r.profiles);
+    const pid = run?.pid && r.profiles[run.pid] ? run.pid : (r.active && r.profiles[r.active] ? r.active : ids[0]);
+    const has = (k) => dp?.sets?.[k]?.length || plan.pool?.[k]?.length;
+    const own = SECS.filter((s) => has(s.k)).length;
+    const work = dp?.work || [];
+    return `<header class="top">${backLink}<p class="date">${dayLabel(key)}</p></header>
+      <section class="hero">
+        ${haniwa('h_travel', 'hero-img')}
+        <div><h1>けさの40分</h1><p class="lead">漢字・計算・社会・理科を10分ずつ。時間がすぎても、最後までやってOK。おわったら、ワークへ。</p></div>
+      </section>
+      <p class="cheer">きょうやるのは、これだけ。まずは漢字の10分から始めよう。</p>
+      <ol class="plan-list">${SECS.map((s) => `<li class="${s.cls}"><strong>${s.name}</strong><span>10分</span><small>${dp?.sets?.[s.k]?.length ? `宿題から${dp.sets[s.k].length}問` : plan.pool?.[s.k]?.length ? `宿題の範囲から（${esc(plan.pool[s.k][0].p || '')}〜${esc(plan.pool[s.k].at(-1).p || '')}）` : '練習問題'}・1問ずつめやす時間つき</small></li>`).join('')}
+        <li class="c-work"><strong>ワーク</strong><span>${work.length ? `${work.reduce((s, w) => s + (w.minutes || 20), 0)}分` : '—'}</span><small>${work.length ? work.map((w) => esc(`${w.subject} ${w.pages}`)).join('・') : 'まだ予定なし'}</small></li></ol>
+      ${own ? '' : '<p class="note">📷 きょうの宿題の問題はまだ届いていないよ。練習問題で進めよう。</p>'}
+      ${ids.length > 1 ? `<label class="who">きろくする人<select id="who">${ids.map((id) => `<option value="${esc(id)}" ${id === pid ? 'selected' : ''}>${esc(r.profiles[id].name || 'なまえなし')}</option>`).join('')}</select></label>`
+        : ids.length ? '' : '<p class="note">たびするドリルでプロフィールを作ると、コインやシールももらえるよ。</p>'}
+      ${testing ? `<label class="test"><input type="checkbox" id="fast" ${run?.test ? 'checked' : ''}> おためし（1つ1分、ワーク30秒）</label>` : ''}
+      <button class="big go" data-go="start" data-pid="${esc(pid || '')}">はじめる</button>`;
+  }
+
+  const qTarget = (q) => Number(q?.t) || Number(dayPlan(run.date)?.target?.[sec().k]) || autoTarget(q || {}, sec().k);
+  const qElapsed = () => Math.max(0, (run.paused ?? now()) - (run.qStart || run.start));
+  const remaining = () => { const k = sec().k; return Math.max(0, run.lists[k].length - run.pos[k]) + (run.lap === k ? 0 : run.wrong[k].length); };
+
+  function viewQuestion() {
+    const s = sec(), q = current(), a = run.ans;
+    if (!q) return '<p class="note">この教科の問題がまだないよ。「つぎの教科へ」で進もう。</p>';
+    const k = s.k, n = (run.pos[k] % run.lists[k].length) + 1;
+    let body = '';
+    if (Array.isArray(q.c)) {
+      body = `<div class="choices">${q.c.map((c, i) => {
+        const mark = a ? (i === q.k ? ' right' : i === a.pick ? ' wrong' : '') : '';
+        return `<button class="choice${mark}" data-pick="${i}" ${a ? 'disabled' : ''}>${fmt(c)}</button>`;
+      }).join('')}</div>`;
+    } else if (q.n != null) {
+      body = a ? `<p class="answer">こたえ <strong>${fmt(q.n)}</strong>${a.typed != null ? `<small>（${esc(a.typed)} と書いたよ）</small>` : ''}</p>`
+        : `<form class="num" data-form="num"><input id="typed" inputmode="decimal" autocomplete="off" aria-label="こたえ" placeholder="こたえ"><button class="big">こたえあわせ</button></form>`;
+    } else {
+      body = a || run.shown ? `<p class="answer">こたえ <strong>${fmt(q.a)}</strong></p>${a ? '' : '<div class="self"><button class="big ok" data-self="1">○ できた</button><button class="big ng" data-self="0">× まだ</button></div>'}`
+        : '<button class="big" data-go="show">こたえを見る</button>';
+    }
+    const verdict = a ? `<p class="verdict ${a.correct ? 'is-ok' : 'is-ng'}">${a.correct ? '○ せいかい！' : '× おしい！'}</p>${q.e ? `<p class="explain">${fmt(q.e)}</p>` : ''}<button class="big go" data-go="next">つぎの問題</button>` : '';
+    return `<article class="card q ${s.cls}">
+      <p class="qno">${run.lap === k ? 'もう一回 ' : ''}${n} / ${run.lists[k].length}${run.own[k] ? '' : '<span class="tag">練習</span>'}
+        <span class="qtime ${a && a.took > qTarget(q) * 1000 ? 'over' : ''}">めやす ${qTarget(q)}秒・<b id="qtime">${a ? clock(a.took) : clock(qElapsed())}</b></span></p>
+      <h2 class="qtext">${fmt(q.q)}</h2>${body}${verdict}</article>`;
+  }
+
+  function viewRun() {
+    const s = sec(), t = run.tally[run.sec];
+    return `<header class="bar ${s.cls}">${dots()}
+      <div class="timer-row"><div><p class="now-name">${s.name}</p><p class="score">${t.c}問せいかい・のこり${remaining()}問</p></div>
+      <p class="time ${left() < 0 ? 'over' : ''}" id="time" role="timer">${left() < 0 ? '+' + clock(-left()) : clock(left())}</p></div>
+      <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - left() / run.len))}%"></i></div>
+      <div class="tools"><button class="tool" data-go="pause">${run.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button><button class="tool" data-go="skip">つぎの教科へ ›</button></div></header>
+      ${left() < 0 && !run.paused ? `<p class="note over-note">${run.test ? '1' : '10'}分たったよ。このまま最後までやってもいいし、「つぎの教科へ」で進んでもいいよ。</p>` : ''}
+      ${run.paused ? '<p class="note center">一時停止中</p>' : viewQuestion()}`;
+  }
+
+  function viewGap() {
+    const nx = SECS[run.sec + 1];
+    return `<section class="gap ${nx.cls}">${dots()}${haniwa('h_happy', 'wide')}
+      <p class="big-msg">${SECS[run.sec].name}おわり！ ${['いいペース！', 'その調子！', 'ちゃんと進んでるよ。'][run.sec % 3]}<br>次は<strong>${nx.name}</strong>だよ</p>
+      <p class="auto" id="auto">5びょうで始まるよ</p>
+      <button class="big go" data-go="nextsec">${nx.name}をはじめる</button></section>`;
+  }
+
+  function viewDone() {
+    const day = dayOf(run.pid, run.date);
+    const coins = day ? Math.max(0, J.dayCoins(run.date, day) - run.coinsBefore) : 0;
+    const seal = day && J.hasSeal(day) && !run.sealBefore;
+    const ok = run.tally.reduce((s, t) => s + t.c, 0), all = run.tally.reduce((s, t) => s + t.a, 0);
+    const work = workItems();
+    if (!kesaDoneToday()) {
+      return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>ワークおつかれさま！</h1><p class="sum">けさの40分も、やってみよう。</p>
+        <button class="big go" data-go="start" data-pid="${esc(run.pid || '')}">けさの40分をはじめる</button></section>
+        ${work.length ? `<section class="card work-next"><h2>きょうのワーク</h2>${viewWorkList()}</section>` : ''}
+        <div class="end">${backLink}</div>`;
+    }
+    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}
+      <h1>40分やりきったね！</h1>
+      <p class="sum">${all}問とけて、${ok}問せいかい</p>
+      <ul class="sum-rows">${SECS.map((s, i) => `<li class="${s.cls}"><span>${s.name}</span><strong>${run.tally[i].c}/${run.tally[i].a}</strong></li>`).join('')}</ul>
+      ${run.pid ? `<ul class="rewards">${seal ? '<li>★ クエストシールをゲット！</li>' : ''}${coins ? `<li>🪙 コイン +${coins}枚</li>` : ''}${!seal && !coins ? '<li>たびの手帳に記録したよ</li>' : ''}</ul>` : ''}
+      </section>
+      <section class="card work-next"><h2>次はワークだよ</h2>${work.length ? viewWorkList() : '<p class="note">きょうのワークの予定はまだ入っていないよ。</p>'}</section>
+      <div class="end">${backLink}</div>`;
+  }
+  const viewWorkList = () => `<ul class="work-list">${workItems().map((w, i) => `<li class="${run.work.done[i] ? 'is-done' : ''}">
+      <div><strong>${esc(w.subject)} ${esc(w.name || '')}</strong><span>${esc(w.pages || '')}・目標 ${esc(w.minutes || 20)}分</span></div>
+      ${run.work.done[i] ? '<em>おわり ✓</em>' : `<button class="go small" data-work="${i}">タイマー</button>`}</li>`).join('')}</ul>`;
+
+  function viewWork() {
+    const w = workItems()[run.work.i], over = workLeft() < 0;
+    return `<header class="bar c-work">${dots()}
+      <div class="timer-row"><div><p class="now-name">${esc(w.subject)} ${esc(w.name || '')}</p><p class="score">${esc(w.pages || '')}</p></div>
+      <p class="time ${over ? 'over' : ''}" id="time" role="timer">${over ? '+' + clock(-workLeft()) : clock(workLeft())}</p></div>
+      <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - workLeft() / workLen(w)))}%"></i></div>
+      <div class="tools"><button class="tool" data-go="pause">${run.work.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button></div></header>
+      <section class="card work-now">${haniwa('h_travel', 'side')}<p>目標は <strong>${esc(w.minutes || 20)}分</strong>。<br>ワークをひらいて、${esc(w.pages || '')}をとこう。</p>
+      <button class="big ok" data-go="workdone">おわった！</button></section>`;
+  }
+
+  function viewFinished() {
+    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうのセット、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section><div class="end">${backLink}</div>`;
+  }
+
+  function render() {
+    if (run && run.date !== today() && !['run', 'work'].includes(run.phase)) run = null;
+    const phase = run?.phase || 'ready';
+    root.className = `phase-${phase}`;
+    root.innerHTML = phase === 'run' ? viewRun() : phase === 'gap' ? viewGap() : phase === 'done' ? viewDone()
+      : phase === 'work' ? viewWork() : phase === 'finished' ? viewFinished() : viewReady();
+    root.querySelector('#typed')?.focus({ preventScroll: true });
+    // 問題を出しているあいだだけ、下に指でメモ。問題が変わったら白紙に戻る。
+    if (phase === 'run' && !run.paused && current()) window.KesaMemo?.show(`${run.date}:${run.sec}:${run.pos[sec().k]}:${run.lap ?? ''}`);
+    else window.KesaMemo?.hide();
+  }
+
+  function tick() {
+    if (!run) return;
+    if (run.phase === 'run' && !run.paused) {
+      const l = left();
+      if (l <= 0 && !run.rang) { run.rang = true; save(); chime(1); render(); }
+      const el = document.getElementById('time'); if (el) { el.textContent = l < 0 ? '+' + clock(-l) : clock(l); el.classList.toggle('over', l < 0); }
+      const f = document.getElementById('fill'); if (f) f.style.width = `${Math.min(100, 100 * (1 - l / run.len))}%`;
+      const qt = document.getElementById('qtime');
+      if (qt && !run.ans) { const e = qElapsed(), q = current(); qt.textContent = clock(e); qt.parentElement.classList.toggle('over', q && e > qTarget(q) * 1000); }
+      addStudy();
+    } else if (run.phase === 'gap') {
+      const s = 5 - Math.floor((now() - run.gapAt) / 1000);
+      if (s <= 0) return startSection(run.sec + 1);
+      const el = document.getElementById('auto'); if (el) el.textContent = `${s}びょうで始まるよ`;
+    } else if (run.phase === 'work' && !run.work.paused) {
+      const l = workLeft();
+      if (l <= 0 && !run.work.rang) { run.work.rang = true; save(); chime(3); render(); return; }
+      const el = document.getElementById('time'); if (el) { el.textContent = l < 0 ? '+' + clock(-l) : clock(l); el.classList.toggle('over', l < 0); }
+      const f = document.getElementById('fill'); if (f) f.style.width = `${Math.min(100, 100 * (1 - l / workLen(workItems()[run.work.i])))}%`;
+    }
+  }
+
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    unlockAudio();
+    const go = b.dataset.go;
+    if (go === 'start') {
+      const pid = document.getElementById('who')?.value || b.dataset.pid || null;
+      return startKesa(pid, testing && (document.getElementById('fast')?.checked ?? run?.test));
+    }
+    if (go === 'show') { run.shown = true; save(); return render(); }
+    if (b.dataset.self != null) { run.shown = false; return answer(b.dataset.self === '1'); }
+    if (b.dataset.pick != null) { const i = Number(b.dataset.pick); return answer(i === current().k, { pick: i }); }
+    if (go === 'next') { run.shown = false; return next(); }
+    if (go === 'pause') return pause();
+    if (go === 'skip') { addStudy(); run.paused = null; return endSection(); }
+    if (go === 'nextsec') return startSection(run.sec + 1);
+    if (b.dataset.work != null) {
+      run.phase = 'work'; run.work = { ...run.work, i: Number(b.dataset.work), start: now(), paused: null, rang: false }; save();
+      keepAwake(true); return render();
+    }
+    if (go === 'workdone') {
+      run.work.done[run.work.i] = true; run.work.i = null; run.phase = 'done';
+      logDay({ work: workItems().map((_, i) => !!run.work.done[i]) });
+      if (kesaDoneToday() && workItems().every((_, i) => run.work.done[i])) run.phase = 'finished';
+      save(); keepAwake(false); return render();
+    }
+  });
+  root.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const typed = document.getElementById('typed')?.value || '';
+    if (!typed.trim()) return;
+    answer(norm(typed) === norm(current().n), { typed });
+  });
+
+  fetch('kesa-plan.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((p) => {
+    if (p?.days) plan = p;
+    jumpIn();
+    render();
+    setInterval(tick, 250);
+  });
+})();

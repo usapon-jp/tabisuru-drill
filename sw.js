@@ -6,6 +6,8 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => 
 // 画面はオンライン時に最新を確認し、オフライン時はインストール済みの版をまとめて使う。
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // けさの40分の予定は毎日書き足すので、いつもネットから読む（オフライン時は kesa.js が練習問題で進める）。
+  if (new URL(e.request.url).pathname.endsWith('/kesa-plan.json')) return;
   e.respondWith(caches.open(V).then(async (cache) => {
     const request = e.request;
     if (request.mode === 'navigate') {
