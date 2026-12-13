@@ -154,7 +154,7 @@
     if (!go) return;
     history.replaceState(null, '', location.pathname + location.hash);
     const live = run && run.date === today();
-    if (live && ['run', 'gap'].includes(run.phase)) return; // とちゅうなら続きから
+    if (live && ['run', 'gap', 'review'].includes(run.phase)) return; // とちゅうなら続きから
     if (go === 'kesa') {
       if (live && kesaDoneToday()) return; // きょうはもう終わっている
       startKesa(defaultPid(), testing);
@@ -206,11 +206,10 @@
 
   // ---- 進める ----
   function startSection(i) {
-    run.sec = i; run.phase = 'run'; run.start = now(); run.studyAt = run.start; run.paused = null; run.ans = null; run.qStart = run.start; run.rang = false; save();
+    run.sec = i; run.extra = null; run.phase = 'run'; run.start = now(); run.studyAt = run.start; run.paused = null; run.ans = null; run.shown = false; run.qStart = run.start; run.rang = false; save();
     keepAwake(true); render();
   }
   function endSection() {
-    addStudy();
     chime(2);
     if (run.sec < SECS.length - 1) { run.phase = 'gap'; run.gapAt = now(); save(); render(); return; }
     finishKesa();
@@ -231,34 +230,127 @@
 
   // ---- 問題 ----
   const sec = () => SECS[run.sec];
-  const current = () => { const k = sec().k, list = run.lists[k]; return list.length ? list[run.pos[k] % list.length] : null; };
+  const retry = () => run.extra?.kind === 'wrong' ? run.extra : null;
+  const currentIndex = () => retry() ? retry().queue[retry().pos] : run.pos[sec().k];
+  const current = () => run.lists[sec().k][currentIndex()] || null;
+  const wrongIndices = k => [...new Set(run.wrong[k])].filter(i => !!run.lists[k][i]);
+  const unopened = k => Math.max(0, run.lists[k].length - run.pos[k]);
   const norm = (v) => String(v ?? '').normalize('NFKC').replace(/\s+/g, '').replace(/，/g, ',');
   function answer(correct, extra = {}) {
-    const k = sec().k, i = run.pos[k] % run.lists[k].length;
-    run.ans = { correct, ...extra, took: now() - (run.qStart || now()) };
+    if (run.phase !== 'run' || run.paused || run.ans || !current()) return;
+    const subject = sec(), k = subject.k, i = currentIndex(), date = run.date;
+    run.ans = { correct, ...extra, took: qElapsed() };
     run.tally[run.sec].a++; if (correct) run.tally[run.sec].c++;
-    if (!correct && !run.wrong[k].includes(i)) run.wrong[k].push(i);
+    if (!retry() && !correct && !run.wrong[k].includes(i)) run.wrong[k].push(i);
     save();
-    withProfile(run.pid, (p) => J.answer(p, run.date, correct, sec().subj));
+    withProfile(run.pid, (p) => J.answer(p, date, correct, subject.subj));
     render(true);
   }
-  function next() {
-    const k = sec().k, list = run.lists[k];
-    run.pos[k]++;
-    run.ans = null; run.qStart = now();
-    if (run.pos[k] >= list.length) {
-      // ひと回りしたら、まちがえた問題だけもう一回。それも終わったら、この教科はおしまい。
-      if (run.lap !== k && run.wrong[k].length) {
-        run.lists[k] = run.wrong[k].map((i) => list[i]);
-        run.wrong[k] = []; run.pos[k] = 0; run.lap = k;
-      } else { save(); return endSection(); }
+  function advanceAnswered() {
+    if (!run.ans) return;
+    const k = sec().k, again = retry();
+    if (again) {
+      run.wrong[k] = run.wrong[k].filter(i => i !== again.queue[again.pos]);
+      again.pos++;
+    } else {
+      run.pos[k]++;
+      // A legacy saved retry stores the retry list itself. Keep unanswered items, and don't queue
+      // the answer again if this retry got it wrong.
+      if (run.lap === k) run.wrong[k] = run.wrong[k].filter(i => i !== run.pos[k] - 1);
     }
+    run.ans = null;
+  }
+
+  let restoreMemo = null;
+  function leaveSubject() {
+    const back = run.extra?.back || 'main';
+    run.extra = null; run.ans = null; run.shown = false; run.paused = null;
+    if (back === 'main') return endSection();
+    if (back === 'live' && run.resumeMain) {
+      const { awayAt, ...saved } = run.resumeMain;
+      const away = now() - awayAt;
+      for (const key of ['start', 'studyAt', 'qStart', 'paused', 'gapAt']) if (saved[key]) saved[key] += away;
+      Object.assign(run, saved); delete run.resumeMain;
+      save(); keepAwake(run.phase === 'run' && !run.paused); render();
+      restoreMemo?.(); restoreMemo = null;
+      return;
+    }
+    run.phase = back; save(); keepAwake(false);
+    const answered = run.tally.reduce((sum, t) => sum + t.a, 0);
+    const correct = run.tally.reduce((sum, t) => sum + t.c, 0);
+    logDay({ answered, correct });
+    render();
+  }
+
+  function finishSubject() {
+    addStudy();
+    if (!run.extra) rememberSectionTime(true);
+    if (retry() || run.lap === sec().k || !wrongIndices(sec().k).length) return leaveSubject();
+    run.phase = 'review'; run.shown = false; save(); keepAwake(false); render();
+  }
+
+  function rememberSectionTime(finished = false) {
+    if (finished || (run.start > 0 && left() <= 0)) (run.completed ||= {})[sec().k] = true;
+  }
+
+  function pendingKind(i) {
+    const k = SECS[i].k;
+    return unopened(k) ? 'rest' : wrongIndices(k).length ? 'wrong' : '';
+  }
+
+  function openPending(i) {
+    if (!SECS[i] || run.extra || !pendingKind(i)) return;
+    if (['done', 'finished'].includes(run.phase) && kesaDoneToday())
+      return startExtra(i, pendingKind(i), run.phase);
+    if (!(run.phase === 'run' && i < run.sec || run.phase === 'gap' && i <= run.sec)) return;
+    addStudy();
+    const fields = ['phase','sec','start','studyAt','qStart','paused','gapAt','ans','shown','rang'];
+    run.resumeMain = Object.fromEntries(fields.map(key => [key, run[key]]));
+    run.resumeMain.awayAt = now();
+    restoreMemo = window.KesaMemo?.stash();
+    startExtra(i, pendingKind(i), 'live');
+  }
+
+  function startExtra(i, kind, back) {
+    const k = SECS[i]?.k;
+    if (!k) return;
+    const queue = kind === 'wrong' ? wrongIndices(k) : null;
+    if (queue ? !queue.length : !unopened(k)) return;
+    run.sec = i;
+    run.extra = { kind, back, queue, pos: 0 };
+    run.phase = 'run'; run.start = now(); run.studyAt = run.start; run.paused = null;
+    run.ans = null; run.shown = false; run.qStart = run.start; run.rang = false;
+    save(); keepAwake(true); render();
+  }
+
+  function next() {
+    if (!run.ans) return;
+    advanceAnswered(); run.shown = false; run.qStart = now();
+    if (!current()) return finishSubject();
     save(); render();
   }
 
   // ---- 画面 ----
   const haniwa = (n, cls = '') => `<img class="haniwa ${cls}" src="img/${n}.png" alt="" decoding="async">`;
-  const dots = () => `<ol class="dots" aria-label="40分の進みぐあい">${SECS.map((s, i) => `<li class="${s.cls}${i < run.sec && ['run', 'gap'].includes(run.phase) || !['run', 'gap', 'ready'].includes(run.phase) && kesaDoneToday() ? ' done' : ''}${i === run.sec && ['run', 'gap'].includes(run.phase) ? ' now' : ''}"><span>${s.name}</span></li>`).join('')}<li class="c-work${run.phase === 'work' ? ' now' : ''}${run.phase === 'finished' ? ' done' : ''}"><span>ワーク</span></li></ol>`;
+  function dots() {
+    const phase = run.phase, open = ['run', 'gap', 'review'].includes(phase);
+    const all = kesaDoneToday() && phase !== 'ready';
+    const mainSec = run.resumeMain?.sec ?? run.sec;
+    const tabs = SECS.map((s, i) => {
+      const done = !!run.completed?.[s.k] || ((i < mainSec || all) && !unopened(s.k));
+      const visited = i < mainSec || all || done;
+      const here = open && i === run.sec;
+      const count = visited ? Math.max(0, unopened(s.k) - (here && !retry() && run.ans ? 1 : 0)) + wrongIndices(s.k).length : 0;
+      const canOpen = count && !run.extra && (['done', 'finished'].includes(phase) && all || phase === 'run' && i < run.sec || phase === 'gap' && i <= run.sec);
+      const label = s.name + (done ? '、区切りまでできた' : '') + (count ? '、あと ' + count + ' 問' : '');
+      const inside = `<span>${done ? '<i aria-hidden="true">✓</i> ' : ''}${s.name}</span>${count ? `<b aria-hidden="true" class="subject-badge">${count}</b>` : ''}`;
+      return `<li class="${s.cls}${done ? ' done' : ''}${here ? ' now' : ''}">
+        ${canOpen ? `<button type="button" data-pending="${i}" aria-label="${label}、開く">${inside}</button>` : `<div aria-label="${label}" ${here ? 'aria-current="step"' : ''}>${inside}</div>`}
+      </li>`;
+    }).join('');
+    return `<ol class="dots subject-tabs" aria-label="40分の進みぐあい">${tabs}<li class="c-work${phase === 'work' ? ' now' : ''}${phase === 'finished' ? ' done' : ''}"><div>${phase === 'finished' ? '✓ ' : ''}ワーク</div></li></ol>`;
+  }
+
   const backLink = '<a class="home-link" href="../mikke-room/index.html">ミッケのおへやへ</a>';
 
   function viewReady() {
@@ -288,12 +380,16 @@
     const ms = Math.max(0, total * 1000 - elapsed);
     return { value: clock(ms), pct: Math.min(100, 100 * ms / (total * 1000)), passed: elapsed > total * 1000 };
   }
-  const remaining = () => { const k = sec().k; return Math.max(0, run.lists[k].length - run.pos[k]) + (run.lap === k ? 0 : run.wrong[k].length); };
+  const remaining = () => {
+    const again = retry(), k = sec().k;
+    return again ? again.queue.length - again.pos : unopened(k);
+  };
 
   function viewQuestion(animate) {
     const s = sec(), q = current(), a = run.ans;
     if (!q) return '<p class="note">この教科の問題がまだないよ。「つぎの教科へ」で進もう。</p>';
-    const k = s.k, n = (run.pos[k] % run.lists[k].length) + 1;
+    const k = s.k, again = retry();
+    const n = (again ? again.pos : run.pos[k]) + 1, count = again ? again.queue.length : run.lists[k].length;
     let body = '';
     if (Array.isArray(q.c)) {
       body = `<div class="choices">${q.c.map((c, i) => {
@@ -313,7 +409,7 @@
     const verdict = a ? `<p class="verdict ${a.correct ? 'is-ok' : 'is-ng'}">${a.correct ? '○ せいかい！' : '× おしい！'}</p>${q.e ? `<p class="explain">${fmt(q.e)}</p>` : ''}<button class="big go" data-go="next">つぎの問題</button>` : '';
     return `<article class="card q ${s.cls}">
       <div class="q-heading">
-        <p class="qno">${run.lap === k ? 'もう一回 ' : ''}${n} / ${run.lists[k].length}${run.own[k] ? '' : '<span class="tag">練習</span>'}</p>
+        <p class="qno">${again || run.lap === k ? 'もう一回 ' : ''}${n} / ${count}${run.own[k] ? '' : '<span class="tag">練習</span>'}</p>
         <div class="qtime${quick ? ' quick' : ''}${quick && animate ? ' sparkle' : ''}" id="qtime">
           <div class="q-ring" aria-hidden="true" style="--q-left:${t.pct}%"><span>${a ? clock(a.took) : t.value}</span></div>
           <div class="q-timecopy">
@@ -327,6 +423,10 @@
 
   function viewRun(animate) {
     const s = sec(), t = run.tally[run.sec];
+    if (run.extra) return `<header class="bar ${s.cls}">${dots()}
+      <div class="timer-row"><div><p class="now-name">${s.name}・${retry() ? 'まちがい直し' : '残りの問題'}</p><p class="score">のこり${remaining()}問</p></div></div>
+      <div class="tools"><button type="button" class="tool" data-go="extra-later">あとで</button></div>
+      </header>${viewQuestion(animate)}`;
     return `<header class="bar ${s.cls}">${dots()}
       <div class="timer-row"><div><p class="now-name">${s.name}</p><p class="score">${t.c}問せいかい・のこり${remaining()}問</p></div>
       <p class="time ${left() < 0 ? 'over' : ''}" id="time" role="timer">${left() < 0 ? '+' + clock(-left()) : clock(left())}</p></div>
@@ -336,10 +436,31 @@
       ${run.paused ? '<p class="note center">一時停止中</p>' : viewQuestion(animate)}`;
   }
 
+  function viewReview() {
+    const s = sec(), count = wrongIndices(s.k).length;
+    return `${dots()}<section class="card review-choice ${s.cls}">
+      <h2>${s.name}おつかれさま！</h2>
+      <p>まちがえた問題が ${count} 問あるよ。</p>
+      <button type="button" class="big go" data-go="review-now">間違えた問題、もう一回！</button>
+      <button type="button" class="tool review-later" data-go="review-later">あとで</button>
+    </section>`;
+  }
+
+  function viewLater() {
+    if (!kesaDoneToday()) return '';
+    const rows = SECS.map((s, i) => {
+      const rest = unopened(s.k), wrong = wrongIndices(s.k).length;
+      if (!rest && !wrong) return '';
+      return `<li class="${s.cls}"><div><strong>${s.name}</strong><span>${[rest ? '残り ' + rest + ' 問' : '', wrong ? 'まちがい直し ' + wrong + ' 問' : ''].filter(Boolean).join('・')}</span></div>
+        <button type="button" class="go small" data-pending="${i}">${rest ? '残りを解く' : 'もう一回'}</button></li>`;
+    }).join('');
+    return rows ? `<section class="card work-next"><h2>あとでやる問題</h2><ul class="work-list">${rows}</ul></section>` : '';
+  }
+
   function viewGap() {
     const nx = SECS[run.sec + 1];
     return `<section class="gap ${nx.cls}">${dots()}${haniwa('h_happy', 'wide')}
-      <p class="big-msg">${SECS[run.sec].name}おわり！ ${['いいペース！', 'その調子！', 'ちゃんと進んでるよ。'][run.sec % 3]}<br>次は<strong>${nx.name}</strong>だよ</p>
+      <p class="big-msg">${unopened(sec().k) ? SECS[run.sec].name + 'の残りは「あとでやる問題」に残したよ。' : SECS[run.sec].name + 'おわり！ ' + ['いいペース！', 'その調子！', 'ちゃんと進んでるよ。'][run.sec % 3]}<br>次は<strong>${nx.name}</strong>だよ</p>
       <p class="auto" id="auto">5びょうで始まるよ</p>
       <button class="big go" data-go="nextsec">${nx.name}をはじめる</button></section>`;
   }
@@ -357,11 +478,12 @@
         <div class="end">${backLink}</div>`;
     }
     return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}
-      <h1>40分やりきったね！</h1>
+      <h1>40分おつかれさま！</h1>
       <p class="sum">${all}問とけて、${ok}問せいかい</p>
       <ul class="sum-rows">${SECS.map((s, i) => `<li class="${s.cls}"><span>${s.name}</span><strong>${run.tally[i].c}/${run.tally[i].a}</strong></li>`).join('')}</ul>
       ${run.pid ? `<ul class="rewards">${seal ? '<li>★ クエストシールをゲット！</li>' : ''}${coins ? `<li>🪙 コイン +${coins}枚</li>` : ''}${!seal && !coins ? '<li>たびの手帳に記録したよ</li>' : ''}</ul>` : ''}
       </section>
+      ${viewLater()}
       <section class="card work-next"><h2>次はワークだよ</h2>${work.length ? viewWorkList() : '<p class="note">きょうのワークの予定はまだ入っていないよ。</p>'}</section>
       <div class="end">${backLink}</div>`;
   }
@@ -381,18 +503,18 @@
   }
 
   function viewFinished() {
-    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうのセット、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section><div class="end">${backLink}</div>`;
+    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうのセット、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section>${viewLater()}<div class="end">${backLink}</div>`;
   }
 
   function render(animate = false) {
     if (run && run.date !== today() && !['run', 'work'].includes(run.phase)) run = null;
     const phase = run?.phase || 'ready';
     root.className = `phase-${phase}`;
-    root.innerHTML = phase === 'run' ? viewRun(animate) : phase === 'gap' ? viewGap() : phase === 'done' ? viewDone()
+    root.innerHTML = phase === 'run' ? viewRun(animate) : phase === 'gap' ? viewGap() : phase === 'review' ? viewReview() : phase === 'done' ? viewDone()
       : phase === 'work' ? viewWork() : phase === 'finished' ? viewFinished() : viewReady();
     root.querySelector('#typed')?.focus({ preventScroll: true });
     // 問題を出しているあいだだけ、下に指でメモ。問題が変わったら白紙に戻る。
-    if (phase === 'run' && !run.paused && current()) window.KesaMemo?.show(`${run.date}:${run.sec}:${run.pos[sec().k]}:${run.lap ?? ''}`);
+    if (phase === 'run' && !run.paused && current()) window.KesaMemo?.show(`${run.date}:${run.sec}:${currentIndex()}:${retry() ? 'retry' : run.lap ?? ''}`);
     else window.KesaMemo?.hide();
   }
 
@@ -400,7 +522,12 @@
     if (!run) return;
     if (run.phase === 'run' && !run.paused) {
       const l = left();
-      if (l <= 0 && !run.rang) { run.rang = true; save(); chime(1); render(); }
+      if (!run.extra && l <= 0 && (!run.rang || !run.completed?.[sec().k])) {
+        const ring = !run.rang;
+        run.rang = true; rememberSectionTime(); save();
+        if (ring) chime(1);
+        render();
+      }
       const el = document.getElementById('time'); if (el) { el.textContent = l < 0 ? '+' + clock(-l) : clock(l); el.classList.toggle('over', l < 0); }
       const f = document.getElementById('fill'); if (f) f.style.width = `${Math.min(100, 100 * (1 - l / run.len))}%`;
       const qt = document.getElementById('qtime');
@@ -437,7 +564,14 @@
     if (b.dataset.pick != null) { const i = Number(b.dataset.pick); return answer(i === current().k, { pick: i }); }
     if (go === 'next') { run.shown = false; return next(); }
     if (go === 'pause') return pause();
-    if (go === 'skip') { addStudy(); run.paused = null; return endSection(); }
+    if (go === 'skip' && run.phase === 'run' && !run.extra) {
+      addStudy(); rememberSectionTime(); advanceAnswered(); run.paused = null; run.shown = false;
+      return !current() ? finishSubject() : leaveSubject();
+    }
+    if (go === 'review-now' && run.phase === 'review') return startExtra(run.sec, 'wrong', run.extra?.back || 'main');
+    if (go === 'review-later' && run.phase === 'review') return leaveSubject();
+    if (go === 'extra-later' && run.phase === 'run' && run.extra) { addStudy(); advanceAnswered(); return leaveSubject(); }
+    if (b.dataset.pending != null) return openPending(Number(b.dataset.pending));
     if (go === 'nextsec') return startSection(run.sec + 1);
     if (b.dataset.work != null) {
       run.phase = 'work'; run.work = { ...run.work, i: Number(b.dataset.work), start: now(), paused: null, rang: false }; save();

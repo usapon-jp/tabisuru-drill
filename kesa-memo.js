@@ -76,6 +76,10 @@
       box.hidden = false;
       requestAnimationFrame(size);
     },
+    stash() {
+      const oldKey = key, oldStrokes = strokes;
+      return () => { if (key === oldKey) { strokes = oldStrokes; draw(); } };
+    },
     hide() { box.hidden = true; drawing = null; },
   };
 })();

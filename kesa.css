@@ -138,3 +138,15 @@ img{display:block;max-width:100%}
 .frac>span:last-child{padding-top:.08em}
 .mixed{white-space:nowrap}
 .qtext .frac{font-size:1em}
+
+.review-choice{display:grid;gap:10px;text-align:center}
+.review-choice h2,.review-choice p{margin:0}
+.review-choice .review-later{justify-self:center;min-height:42px;padding-inline:18px;font-size:13px}
+
+.subject-tabs li{padding:0;min-width:0;position:relative}
+.subject-tabs li.done span::before{content:none}
+.subject-tabs li i{font-style:normal}
+.subject-tabs li button,.subject-tabs li>div{position:relative;display:flex;align-items:center;justify-content:center;min-height:40px;margin:0;width:100%;padding:2px 0;color:inherit;font:inherit;border:0;border-radius:inherit;background:none;white-space:nowrap}
+.subject-tabs li button{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.subject-tabs li button:focus-visible{outline:2px solid var(--ink)}
+.subject-badge{position:absolute;top:-7px;right:-2px;min-width:17px;height:17px;padding:0 3px;display:grid;place-items:center;background:#975b3e;color:#fff;border-radius:10px;font-size:10px;line-height:1}
