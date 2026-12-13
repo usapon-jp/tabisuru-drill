@@ -40,7 +40,13 @@
     const b = pad.getBoundingClientRect();
     return [e.clientX - b.left, e.clientY - b.top];
   }
+  // Long-press is part of handwriting here; don't open a native callout or text selection.
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('selectstart', (e) => {
+    if (!box.hidden && (drawing || box.contains(e.target))) e.preventDefault();
+  }, true);
   pad.addEventListener('pointerdown', (e) => {
+    if (drawing || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     pad.setPointerCapture(e.pointerId);
     drawing = { id: e.pointerId, pts: [at(e)] };
@@ -55,6 +61,7 @@
   const end = (e) => { if (drawing && e.pointerId === drawing.id) drawing = null; };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
+  pad.addEventListener('lostpointercapture', end);
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-memo]'); if (!b) return;
     if (b.dataset.memo === 'undo') strokes.pop(); else strokes = [];
