@@ -109,6 +109,7 @@ img{display:block;max-width:100%}
 
 /* ゆびでメモ */
 .memo[hidden]{display:none}
+.memo,.memo *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .memo{max-width:480px;margin:-14px auto 0;padding:0 16px max(20px,env(safe-area-inset-bottom));display:grid;gap:8px}
 .memo-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .memo-title{margin:0;font-weight:900;color:var(--ink2);font-size:15px}
