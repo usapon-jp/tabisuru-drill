@@ -167,7 +167,7 @@
   }
 
   // ---- 音・画面ロック ----
-  let actx = null, lock = null;
+  let actx = null;
   const unlockAudio = () => { try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} };
   function chime(times = 2) {
     try { navigator.vibrate?.([200, 120, 200]); } catch {}
@@ -180,13 +180,63 @@
       o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.65);
     });
   }
-  async function keepAwake(on) {
-    try {
-      if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
-      if (!on && lock) { await lock.release(); lock = null; }
-    } catch {}
+  // The browser can revoke a screen lock when the app leaves the foreground.
+  // Keep at most one request in flight, and release late results after pause or exit.
+  function makeScreenAwake(api, clock, onChange) {
+    let wanted = false, lock = null, pending = false, retryAfter = 0, state = 'off';
+    const show = next => { if (state !== next) { state = next; onChange(); } };
+    async function sync(on, force = false) {
+      const starting = on && !wanted;
+      wanted = on;
+      if (!wanted) {
+        const previous = lock; lock = null; retryAfter = 0; show('off');
+        try { await previous?.release(); } catch {}
+        return;
+      }
+      if (!api?.request) { show('blocked'); return; }
+      if (lock && !lock.released) { show('on'); return; }
+      if (pending || (!force && !starting && clock() < retryAfter)) return;
+      pending = true;
+      show('waiting');
+      try {
+        const next = await api.request('screen');
+        if (!wanted) { await next.release(); return; }
+        if (next.released) { retryAfter = clock() + 30000; show('blocked'); return; }
+        lock = next;
+        next.addEventListener('release', () => {
+          if (lock !== next) return;
+          lock = null;
+          retryAfter = clock() + 30000;
+          show(wanted ? 'blocked' : 'off');
+        }, { once: true });
+        show('on');
+      } catch {
+        if (wanted) { retryAfter = clock() + 30000; show('blocked'); }
+      } finally { pending = false; }
+    }
+    return { sync, state: () => state };
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); keepAwake(['run', 'work'].includes(run?.phase) && !run.paused && !(run.phase === 'work' && run.work.i == null)); } });
+  let pageActive = true;
+  const screenAwake = makeScreenAwake(navigator.wakeLock, () => Date.now(), paintScreenStatus);
+  function timerRunning() {
+    return run?.phase === 'gap' || run?.phase === 'run' && !run.paused ||
+      run?.phase === 'work' && !run.work.paused && Number.isSafeInteger(run.work.i) && !!workItems()[run.work.i];
+  }
+  function paintScreenStatus() {
+    const el = document.getElementById('screen-status');
+    if (!el) return;
+    const text = { off: '', waiting: '画面をオンに保つ設定中…', on: '画面オンのまま', blocked: 'この環境では画面が消えることがあります' }[screenAwake.state()];
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = !text;
+  }
+  function syncScreen(force = false) {
+    screenAwake.sync(Boolean(pageActive && !document.hidden && timerRunning()), force);
+    paintScreenStatus();
+  }
+  document.addEventListener('visibilitychange', () => syncScreen(!document.hidden));
+  window.addEventListener('pagehide', () => { pageActive = false; syncScreen(); });
+  window.addEventListener('pageshow', () => { pageActive = true; syncScreen(true); });
+  const screenStatus = '<p class="screen-status" id="screen-status" hidden></p>';
 
   // ---- 時間 ----
   const now = () => Date.now();
@@ -202,7 +252,7 @@
     syncWorkMarks();
     run.phase = 'work';
     run.work = { ...run.work, i, start: now(), paused: null, rang: false, backToRoom };
-    save(); keepAwake(true);
+    save();
     return true;
   }
   function finishWork(action) {
@@ -216,7 +266,7 @@
     const room = run.work.backToRoom;
     run.work = { ...run.work, i: null, start: 0, paused: null, rang: false, backToRoom: false };
     run.phase = kesaDoneToday() && requiredWorkDone() ? 'finished' : 'done';
-    save(); keepAwake(false);
+    save(); syncScreen();
     if (room) location.assign('../mikke-room/index.html?page=sleep');
     else render();
   }
@@ -234,7 +284,7 @@
   // ---- 進める ----
   function startSection(i) {
     run.sec = i; run.extra = null; run.phase = 'run'; run.start = now(); run.studyAt = run.start; run.paused = null; run.ans = null; run.shown = false; run.qStart = run.start; run.rang = false; save();
-    keepAwake(true); render();
+    render();
   }
   function endSection() {
     chime(2);
@@ -244,7 +294,7 @@
   async function finishKesa() {
     const items = run.tally.reduce((s, t) => s + t.a, 0), ok = run.tally.reduce((s, t) => s + t.c, 0);
     run.phase = 'done'; save();
-    keepAwake(false);
+    syncScreen();
     logDay({ kesa: true, answered: items, correct: ok });
     await withProfile(run.pid, (p) => J.record(p, run.date, { s: 'kesa', items: Array(items), ok }));
     render();
@@ -252,7 +302,7 @@
   function pause() {
     if (run.phase === 'run') { if (run.paused) { const d = now() - run.paused; run.start += d; if (run.qStart) run.qStart += d; run.studyAt = Math.max(run.studyAt, now()); run.paused = null; } else { addStudy(); run.paused = now(); } }
     if (run.phase === 'work') { const w = run.work; if (w.paused) { w.start += now() - w.paused; w.paused = null; } else w.paused = now(); }
-    save(); keepAwake(!(run.paused || run.work.paused)); render();
+    save(); render();
   }
 
   // ---- 問題 ----
@@ -298,11 +348,11 @@
       const away = now() - awayAt;
       for (const key of ['start', 'studyAt', 'qStart', 'paused', 'gapAt']) if (saved[key]) saved[key] += away;
       Object.assign(run, saved); delete run.resumeMain;
-      save(); keepAwake(run.phase === 'run' && !run.paused); render();
+      save(); render();
       restoreMemo?.(); restoreMemo = null;
       return;
     }
-    run.phase = back; save(); keepAwake(false);
+    run.phase = back; save(); syncScreen();
     const answered = run.tally.reduce((sum, t) => sum + t.a, 0);
     const correct = run.tally.reduce((sum, t) => sum + t.c, 0);
     logDay({ answered, correct });
@@ -313,7 +363,7 @@
     addStudy();
     if (!run.extra) rememberSectionTime(true);
     if (retry() || run.lap === sec().k || !wrongIndices(sec().k).length) return leaveSubject();
-    run.phase = 'review'; run.shown = false; save(); keepAwake(false); render();
+    run.phase = 'review'; run.shown = false; save(); syncScreen(); render();
   }
 
   function rememberSectionTime(finished = false) {
@@ -347,7 +397,7 @@
     run.extra = { kind, back, queue, pos: 0 };
     run.phase = 'run'; run.start = now(); run.studyAt = run.start; run.paused = null;
     run.ans = null; run.shown = false; run.qStart = run.start; run.rang = false;
-    save(); keepAwake(true); render();
+    save(); render();
   }
 
   function next() {
@@ -453,12 +503,12 @@
     if (run.extra) return `<header class="bar ${s.cls}">${dots()}
       <div class="timer-row"><div><p class="now-name">${s.name}・${retry() ? 'まちがい直し' : '残りの問題'}</p><p class="score">のこり${remaining()}問</p></div></div>
       <div class="tools"><button type="button" class="tool" data-go="extra-later">あとで</button></div>
-      </header>${viewQuestion(animate)}`;
+      ${screenStatus}</header>${viewQuestion(animate)}`;
     return `<header class="bar ${s.cls}">${dots()}
       <div class="timer-row"><div><p class="now-name">${s.name}</p><p class="score">${t.c}問せいかい・のこり${remaining()}問</p></div>
       <p class="time ${left() < 0 ? 'over' : ''}" id="time" role="timer">${left() < 0 ? '+' + clock(-left()) : clock(left())}</p></div>
       <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - left() / run.len))}%"></i></div>
-      <div class="tools"><button class="tool" data-go="pause">${run.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button><button class="tool" data-go="skip">つぎの教科へ ›</button></div></header>
+      <div class="tools"><button class="tool" data-go="pause">${run.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button><button class="tool" data-go="skip">つぎの教科へ ›</button></div>${screenStatus}</header>
       ${left() < 0 && !run.paused ? `<p class="note over-note">${run.test ? '1' : '10'}分たったよ。このまま最後までやってもいいし、「つぎの教科へ」で進んでもいいよ。</p>` : ''}
       ${run.paused ? '<p class="note center">一時停止中</p>' : viewQuestion(animate)}`;
   }
@@ -488,7 +538,7 @@
     const nx = SECS[run.sec + 1];
     return `<section class="gap ${nx.cls}">${dots()}${haniwa('h_happy', 'wide')}
       <p class="big-msg">${unopened(sec().k) ? SECS[run.sec].name + 'の残りは「あとでやる問題」に残したよ。' : SECS[run.sec].name + 'おわり！ ' + ['いいペース！', 'その調子！', 'ちゃんと進んでるよ。'][run.sec % 3]}<br>次は<strong>${nx.name}</strong>だよ</p>
-      <p class="auto" id="auto">5びょうで始まるよ</p>
+      <p class="auto" id="auto">5びょうで始まるよ</p>${screenStatus}
       <button class="big go" data-go="nextsec">${nx.name}をはじめる</button></section>`;
   }
 
@@ -533,7 +583,7 @@
       <div class="timer-row"><div><p class="now-name">${esc(w.subject)} ${esc(w.name || '')}</p><p class="score">${esc(w.pages || '')}</p></div>
       <p class="time ${over ? 'over' : ''}" id="time" role="timer">${over ? '+' + clock(-workLeft()) : clock(workLeft())}</p></div>
       <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - workLeft() / workLen(w)))}%"></i></div>
-      <div class="tools"><button class="tool" data-go="pause">${run.work.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button></div></header>
+      <div class="tools"><button class="tool" data-go="pause">${run.work.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button></div>${screenStatus}</header>
       <section class="card work-now">${haniwa('h_travel', 'side')}<p>目標は <strong>${esc(w.minutes || 20)}分</strong>。<br>ワークをひらいて、${esc(w.pages || '')}をとこう。</p>
       ${done ? '<p class="note">このワークは「できた」が記録されているよ。</p><button type="button" class="tool" data-go="workundo">「できた」を取り消す</button>'
         : '<button type="button" class="big ok" data-go="workdone">ワークができたので記録する</button>'}
@@ -556,9 +606,11 @@
     // 問題を出しているあいだだけ、下に指でメモ。問題が変わったら白紙に戻る。
     if (phase === 'run' && !run.paused && current()) window.KesaMemo?.show(`${run.date}:${run.sec}:${currentIndex()}:${retry() ? 'retry' : run.lap ?? ''}`);
     else window.KesaMemo?.hide();
+    syncScreen();
   }
 
   function tick() {
+    if (!document.hidden) syncScreen();
     if (!run) return;
     if (run.phase === 'run' && !run.paused) {
       const l = left();
