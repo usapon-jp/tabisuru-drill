@@ -142,7 +142,8 @@
   }
   // 40分をはじめる。きょう先に終わらせたワークは、そのまま残す。
   function startKesa(pid, fast) {
-    const keep = run && run.date === today() ? run.work.done : [];
+    const saved = read(LOG)?.[today()]?.work;
+    const keep = Array.isArray(saved) ? saved.slice() : run && run.date === today() ? run.work.done : [];
     fresh(pid); run.work.done = keep;
     if (fast) { run.test = true; run.len = 60000; }
     logDay({ started: true });
@@ -159,11 +160,9 @@
       if (live && kesaDoneToday()) return; // きょうはもう終わっている
       startKesa(defaultPid(), testing);
     } else if (go === 'work') {
-      const i = Math.max(0, Number(q.get('i')) || 0);
+      const i = Number(q.get('i') ?? 0);
       if (!live) { fresh(defaultPid()); if (testing) run.test = true; }
-      if (!workItems()[i] || run.work.done[i]) { if (run.phase === 'ready' || run.phase === 'work') run.phase = 'done'; save(); return; }
-      run.phase = 'work'; run.work = { ...run.work, i, start: now(), paused: null, rang: false }; save();
-      keepAwake(true);
+      if (!openWork(i, true) && (run.phase === 'ready' || run.phase === 'work')) finishWork('cancel');
     }
   }
 
@@ -194,6 +193,33 @@
   const left = () => run.len - ((run.paused ?? now()) - run.start);
   const workItems = () => dayPlan(run.date)?.work || [];
   const requiredWorkDone = () => workItems().every((item, i) => item.optional || !!run.work.done[i]);
+  function syncWorkMarks() {
+    const recorded = read(LOG)?.[run.date]?.work;
+    if (Array.isArray(recorded)) run.work.done = recorded.slice();
+  }
+  function openWork(i, backToRoom = false) {
+    if (!Number.isSafeInteger(i) || i < 0 || !workItems()[i]) return false;
+    syncWorkMarks();
+    run.phase = 'work';
+    run.work = { ...run.work, i, start: now(), paused: null, rang: false, backToRoom };
+    save(); keepAwake(true);
+    return true;
+  }
+  function finishWork(action) {
+    const i = run.work.i;
+    syncWorkMarks();
+    // Opening, timing out, pausing or leaving never writes an achievement.
+    if ((action === 'complete' || action === 'undo') && workItems()[i]) {
+      run.work.done[i] = action === 'complete';
+      logDay({ work: run.work.done.map(Boolean) });
+    }
+    const room = run.work.backToRoom;
+    run.work = { ...run.work, i: null, start: 0, paused: null, rang: false, backToRoom: false };
+    run.phase = kesaDoneToday() && requiredWorkDone() ? 'finished' : 'done';
+    save(); keepAwake(false);
+    if (room) location.assign('../mikke-room/index.html?page=sleep');
+    else render();
+  }
   const workLen = (item) => (testing && run.test ? 0.5 : item.minutes || 20) * 60000;
   const workLeft = () => workLen(workItems()[run.work.i]) - ((run.work.paused ?? now()) - run.work.start);
   function addStudy() {
@@ -492,7 +518,7 @@
   }
   const viewWorkList = (optional = false) => `<ul class="work-list">${workItems().map((w, i) => ({ w, i })).filter(({ w }) => !!w.optional === optional).map(({ w, i }) => `<li class="${run.work.done[i] ? 'is-done' : ''}">
       <div><strong>${esc(w.subject)} ${esc(w.name || '')}</strong><span>${esc(w.pages || '')}・目標 ${esc(w.minutes || 20)}分</span></div>
-      ${run.work.done[i] ? '<em>おわり ✓</em>' : `<button class="go small" data-work="${i}">タイマー</button>`}</li>`).join('')}</ul>`;
+      <button type="button" class="go small" data-work="${i}">${run.work.done[i] ? 'できた ✓・見直す' : 'タイマー'}</button></li>`).join('')}</ul>`;
 
   function viewOptionalWork() {
     const n = workItems().filter(w => w.optional).length;
@@ -500,18 +526,24 @@
   }
 
   function viewWork() {
-    const w = workItems()[run.work.i], over = workLeft() < 0;
+    const w = workItems()[run.work.i];
+    if (!w) return `<section class="card work-now"><p>このワークは見つからなかったよ。</p><button type="button" class="tool" data-go="workcancel">戻る</button></section>`;
+    const over = workLeft() < 0, done = !!run.work.done[run.work.i];
     return `<header class="bar c-work">${dots()}
       <div class="timer-row"><div><p class="now-name">${esc(w.subject)} ${esc(w.name || '')}</p><p class="score">${esc(w.pages || '')}</p></div>
       <p class="time ${over ? 'over' : ''}" id="time" role="timer">${over ? '+' + clock(-workLeft()) : clock(workLeft())}</p></div>
       <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - workLeft() / workLen(w)))}%"></i></div>
       <div class="tools"><button class="tool" data-go="pause">${run.work.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button></div></header>
       <section class="card work-now">${haniwa('h_travel', 'side')}<p>目標は <strong>${esc(w.minutes || 20)}分</strong>。<br>ワークをひらいて、${esc(w.pages || '')}をとこう。</p>
-      <button class="big ok" data-go="workdone">おわった！</button></section>`;
+      ${done ? '<p class="note">このワークは「できた」が記録されているよ。</p><button type="button" class="tool" data-go="workundo">「できた」を取り消す</button>'
+        : '<button type="button" class="big ok" data-go="workdone">ワークができたので記録する</button>'}
+      <button type="button" class="tool" data-go="workcancel">記録を変えずに戻る</button></section>`;
   }
 
   function viewFinished() {
-    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうの目標、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section>${viewLater()}${viewOptionalWork()}<div class="end">${backLink}</div>`;
+    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうの目標、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section>${viewLater()}
+      ${workItems().some(w => !w.optional) ? `<details class="card work-next optional-work"><summary>できたワークを見直す</summary>${viewWorkList()}</details>` : ''}
+      ${viewOptionalWork()}<div class="end">${backLink}</div>`;
   }
 
   function render(animate = false) {
@@ -551,7 +583,7 @@
       const s = 5 - Math.floor((now() - run.gapAt) / 1000);
       if (s <= 0) return startSection(run.sec + 1);
       const el = document.getElementById('auto'); if (el) el.textContent = `${s}びょうで始まるよ`;
-    } else if (run.phase === 'work' && !run.work.paused) {
+    } else if (run.phase === 'work' && !run.work.paused && workItems()[run.work.i]) {
       const l = workLeft();
       if (l <= 0 && !run.work.rang) { run.work.rang = true; save(); chime(3); render(); return; }
       const el = document.getElementById('time'); if (el) { el.textContent = l < 0 ? '+' + clock(-l) : clock(l); el.classList.toggle('over', l < 0); }
@@ -581,15 +613,14 @@
     if (go === 'extra-later' && run.phase === 'run' && run.extra) { addStudy(); advanceAnswered(); return leaveSubject(); }
     if (b.dataset.pending != null) return openPending(Number(b.dataset.pending));
     if (go === 'nextsec') return startSection(run.sec + 1);
-    if (b.dataset.work != null) {
-      run.phase = 'work'; run.work = { ...run.work, i: Number(b.dataset.work), start: now(), paused: null, rang: false }; save();
-      keepAwake(true); return render();
+    if (b.dataset.work != null && ['done', 'finished'].includes(run.phase)) {
+      if (openWork(Number(b.dataset.work))) render();
+      return;
     }
-    if (go === 'workdone') {
-      run.work.done[run.work.i] = true; run.work.i = null; run.phase = 'done';
-      logDay({ work: workItems().map((_, i) => !!run.work.done[i]) });
-      if (kesaDoneToday() && requiredWorkDone()) run.phase = 'finished';
-      save(); keepAwake(false); return render();
+    if (run?.phase === 'work') {
+      if (go === 'workcancel') return finishWork('cancel');
+      if (go === 'workdone') return finishWork('complete');
+      if (go === 'workundo') return finishWork('undo');
     }
   });
   root.addEventListener('submit', (e) => {
@@ -601,6 +632,7 @@
 
   fetch('kesa-plan.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((p) => {
     if (p?.days) plan = p;
+    if (run?.date === today()) syncWorkMarks();
     jumpIn();
     render();
     setInterval(tick, 250);
