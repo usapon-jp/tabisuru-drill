@@ -225,9 +225,14 @@
   function paintScreenStatus() {
     const el = document.getElementById('screen-status');
     if (!el) return;
-    const text = { off: '', waiting: '画面をオンに保つ設定中…', on: '画面オンのまま', blocked: 'この環境では画面が消えることがあります' }[screenAwake.state()];
-    if (el.textContent !== text) el.textContent = text;
-    el.hidden = !text;
+    const state = screenAwake.state(), button = el.firstElementChild, tip = button.querySelector('.screen-tip');
+    const text = { off: '', waiting: '画面をオンに保つ設定中…', on: 'タイマー中は画面オンのまま', blocked: 'この環境では画面が消えることがあります' }[state];
+    if (el.dataset.state !== state) {
+      el.dataset.state = state;
+      button.setAttribute('aria-label', text || '画面の状態');
+      tip.textContent = text;
+    }
+    if (el.hidden !== !text) el.hidden = !text;
   }
   function syncScreen(force = false) {
     screenAwake.sync(Boolean(pageActive && !document.hidden && timerRunning()), force);
@@ -236,7 +241,42 @@
   document.addEventListener('visibilitychange', () => syncScreen(!document.hidden));
   window.addEventListener('pagehide', () => { pageActive = false; syncScreen(); });
   window.addEventListener('pageshow', () => { pageActive = true; syncScreen(true); });
-  const screenStatus = '<p class="screen-status" id="screen-status" hidden></p>';
+  const screenStatus = `<span class="screen-status" id="screen-status" data-state="off" hidden>
+      <button type="button" class="screen-icon" aria-label="画面の状態">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4" fill="currentColor"></circle>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19m0-14-1.4 1.4M6.4 17.6 5 19"></path>
+          <path class="screen-slash" d="M5 19 19 5" stroke-width="2.6"></path>
+        </svg><span class="screen-tip" aria-hidden="true"></span>
+      </button>
+    </span>`;
+  let screenPress = null;
+  function endScreenPress() {
+    if (!screenPress) return;
+    clearTimeout(screenPress.delay);
+    screenPress.button.classList.remove('is-held');
+    screenPress = null;
+  }
+  root.addEventListener('pointerdown', event => {
+    const button = event.target.closest?.('.screen-icon');
+    if (!button || !event.isPrimary || event.button !== 0) return;
+    endScreenPress();
+    const press = { button, id: event.pointerId, x: event.clientX, y: event.clientY };
+    screenPress = press;
+    button.setPointerCapture?.(event.pointerId);
+    press.delay = setTimeout(() => {
+      if (screenPress === press && button.isConnected) button.classList.add('is-held');
+    }, 350);
+  });
+  root.addEventListener('pointermove', event => {
+    if (screenPress?.id === event.pointerId && Math.hypot(event.clientX - screenPress.x, event.clientY - screenPress.y) > 12) endScreenPress();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(type, event => {
+    if (screenPress?.id === event.pointerId) endScreenPress();
+  });
+  root.addEventListener('contextmenu', event => { if (event.target.closest?.('.screen-icon')) event.preventDefault(); });
+  window.addEventListener('blur', endScreenPress);
+  window.addEventListener('pagehide', endScreenPress);
 
   // ---- 時間 ----
   const now = () => Date.now();
@@ -502,13 +542,12 @@
     const s = sec(), t = run.tally[run.sec];
     if (run.extra) return `<header class="bar ${s.cls}">${dots()}
       <div class="timer-row"><div><p class="now-name">${s.name}・${retry() ? 'まちがい直し' : '残りの問題'}</p><p class="score">のこり${remaining()}問</p></div></div>
-      <div class="tools"><button type="button" class="tool" data-go="extra-later">あとで</button></div>
-      ${screenStatus}</header>${viewQuestion(animate)}`;
+      <div class="tools">${screenStatus}<button type="button" class="tool" data-go="extra-later">あとで</button></div></header>${viewQuestion(animate)}`;
     return `<header class="bar ${s.cls}">${dots()}
       <div class="timer-row"><div><p class="now-name">${s.name}</p><p class="score">${t.c}問せいかい・のこり${remaining()}問</p></div>
       <p class="time ${left() < 0 ? 'over' : ''}" id="time" role="timer">${left() < 0 ? '+' + clock(-left()) : clock(left())}</p></div>
       <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - left() / run.len))}%"></i></div>
-      <div class="tools"><button class="tool" data-go="pause">${run.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button><button class="tool" data-go="skip">つぎの教科へ ›</button></div>${screenStatus}</header>
+      <div class="tools">${screenStatus}<button class="tool" data-go="pause">${run.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button><button class="tool" data-go="skip">つぎの教科へ ›</button></div></header>
       ${left() < 0 && !run.paused ? `<p class="note over-note">${run.test ? '1' : '10'}分たったよ。このまま最後までやってもいいし、「つぎの教科へ」で進んでもいいよ。</p>` : ''}
       ${run.paused ? '<p class="note center">一時停止中</p>' : viewQuestion(animate)}`;
   }
@@ -538,7 +577,7 @@
     const nx = SECS[run.sec + 1];
     return `<section class="gap ${nx.cls}">${dots()}${haniwa('h_happy', 'wide')}
       <p class="big-msg">${unopened(sec().k) ? SECS[run.sec].name + 'の残りは「あとでやる問題」に残したよ。' : SECS[run.sec].name + 'おわり！ ' + ['いいペース！', 'その調子！', 'ちゃんと進んでるよ。'][run.sec % 3]}<br>次は<strong>${nx.name}</strong>だよ</p>
-      <p class="auto" id="auto">5びょうで始まるよ</p>${screenStatus}
+      <div class="gap-screen"><p class="auto" id="auto">5びょうで始まるよ</p>${screenStatus}</div>
       <button class="big go" data-go="nextsec">${nx.name}をはじめる</button></section>`;
   }
 
@@ -583,7 +622,7 @@
       <div class="timer-row"><div><p class="now-name">${esc(w.subject)} ${esc(w.name || '')}</p><p class="score">${esc(w.pages || '')}</p></div>
       <p class="time ${over ? 'over' : ''}" id="time" role="timer">${over ? '+' + clock(-workLeft()) : clock(workLeft())}</p></div>
       <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - workLeft() / workLen(w)))}%"></i></div>
-      <div class="tools"><button class="tool" data-go="pause">${run.work.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button></div>${screenStatus}</header>
+      <div class="tools">${screenStatus}<button class="tool" data-go="pause">${run.work.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button></div></header>
       <section class="card work-now">${haniwa('h_travel', 'side')}<p>目標は <strong>${esc(w.minutes || 20)}分</strong>。<br>ワークをひらいて、${esc(w.pages || '')}をとこう。</p>
       ${done ? '<p class="note">このワークは「できた」が記録されているよ。</p><button type="button" class="tool" data-go="workundo">「できた」を取り消す</button>'
         : '<button type="button" class="big ok" data-go="workdone">ワークができたので記録する</button>'}
@@ -599,6 +638,7 @@
   function render(animate = false) {
     if (run && run.date !== today() && !['run', 'work'].includes(run.phase)) run = null;
     const phase = run?.phase || 'ready';
+    endScreenPress();
     root.className = `phase-${phase}`;
     root.innerHTML = phase === 'run' ? viewRun(animate) : phase === 'gap' ? viewGap() : phase === 'review' ? viewReview() : phase === 'done' ? viewDone()
       : phase === 'work' ? viewWork() : phase === 'finished' ? viewFinished() : viewReady();
@@ -644,7 +684,7 @@
   }
 
   root.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button'); if (!b || b.classList.contains('screen-icon')) return;
     unlockAudio();
     const go = b.dataset.go;
     if (go === 'start') {

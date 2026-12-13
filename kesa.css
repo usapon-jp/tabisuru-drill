@@ -153,3 +153,16 @@ img{display:block;max-width:100%}
 
 .optional-work>summary{font-weight:900;cursor:pointer;color:var(--ink2)}
 .optional-work[open]>summary{margin-bottom:10px}
+
+/* Small, non-distracting screen-awake status. Press and hold for the label. */
+.screen-status{position:relative;display:inline-flex;align-items:center}
+.screen-status[hidden]{display:none}
+.screen-icon{position:relative;display:grid;place-items:center;width:34px;height:34px;padding:0;line-height:1;border:0;border-radius:50%;background:#ffefce;color:#9b5a14;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.screen-icon:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.screen-icon .screen-slash{display:none}
+.screen-status[data-state="waiting"] .screen-icon,.screen-status[data-state="blocked"] .screen-icon{background:#ede6df;color:#75675e}
+.screen-status[data-state="blocked"] .screen-slash{display:initial;paint-order:stroke;stroke:#75675e}
+.screen-tip{display:none;position:absolute;z-index:3;top:calc(100% + 5px);left:0;width:max-content;max-width:min(205px,70vw);padding:6px 9px;border-radius:8px;background:#4c3860;color:#fff;font-size:12px;font-weight:700;line-height:1.4;text-align:left;white-space:normal;pointer-events:none}
+.screen-icon.is-held .screen-tip,.screen-icon:focus-visible .screen-tip{display:block}
+.gap-screen{display:flex;align-items:center;gap:6px}
+.gap-screen .screen-tip{left:auto;right:0}
