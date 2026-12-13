@@ -16,12 +16,14 @@
      "subject": "算数",
      "name": "ワーク",
      "pages": "p.122〜123",
+     "optional": true,
      "minutes": 20
     },
     {
      "subject": "理科",
      "name": "ワーク",
      "pages": "p.92〜93",
+     "optional": true,
      "minutes": 15
     },
     {

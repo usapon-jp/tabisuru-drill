@@ -193,6 +193,7 @@
   const now = () => Date.now();
   const left = () => run.len - ((run.paused ?? now()) - run.start);
   const workItems = () => dayPlan(run.date)?.work || [];
+  const requiredWorkDone = () => workItems().every((item, i) => item.optional || !!run.work.done[i]);
   const workLen = (item) => (testing && run.test ? 0.5 : item.minutes || 20) * 60000;
   const workLeft = () => workLen(workItems()[run.work.i]) - ((run.work.paused ?? now()) - run.work.start);
   function addStudy() {
@@ -338,7 +339,7 @@
     const mainSec = run.resumeMain?.sec ?? run.sec;
     const tabs = SECS.map((s, i) => {
       const done = !!run.completed?.[s.k] || ((i < mainSec || all) && !unopened(s.k));
-      const visited = i < mainSec || all || done;
+      const visited = i < mainSec || (phase === 'gap' && i === mainSec) || all || done;
       const here = open && i === run.sec;
       const count = visited ? Math.max(0, unopened(s.k) - (here && !retry() && run.ans ? 1 : 0)) + wrongIndices(s.k).length : 0;
       const canOpen = count && !run.extra && (['done', 'finished'].includes(phase) && all || phase === 'run' && i < run.sec || phase === 'gap' && i <= run.sec);
@@ -358,7 +359,7 @@
     const pid = run?.pid && r.profiles[run.pid] ? run.pid : (r.active && r.profiles[r.active] ? r.active : ids[0]);
     const has = (k) => dp?.sets?.[k]?.length || plan.pool?.[k]?.length;
     const own = SECS.filter((s) => has(s.k)).length;
-    const work = dp?.work || [];
+    const work = (dp?.work || []).filter(w => !w.optional);
     return `<header class="top">${backLink}<p class="date">${dayLabel(key)}</p></header>
       <section class="hero">
         ${haniwa('h_travel', 'hero-img')}
@@ -470,11 +471,12 @@
     const coins = day ? Math.max(0, J.dayCoins(run.date, day) - run.coinsBefore) : 0;
     const seal = day && J.hasSeal(day) && !run.sealBefore;
     const ok = run.tally.reduce((s, t) => s + t.c, 0), all = run.tally.reduce((s, t) => s + t.a, 0);
-    const work = workItems();
+    const work = workItems().filter(w => !w.optional);
     if (!kesaDoneToday()) {
       return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>ワークおつかれさま！</h1><p class="sum">けさの40分も、やってみよう。</p>
         <button class="big go" data-go="start" data-pid="${esc(run.pid || '')}">けさの40分をはじめる</button></section>
         ${work.length ? `<section class="card work-next"><h2>きょうのワーク</h2>${viewWorkList()}</section>` : ''}
+        ${viewOptionalWork()}
         <div class="end">${backLink}</div>`;
     }
     return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}
@@ -484,12 +486,18 @@
       ${run.pid ? `<ul class="rewards">${seal ? '<li>★ クエストシールをゲット！</li>' : ''}${coins ? `<li>🪙 コイン +${coins}枚</li>` : ''}${!seal && !coins ? '<li>たびの手帳に記録したよ</li>' : ''}</ul>` : ''}
       </section>
       ${viewLater()}
-      <section class="card work-next"><h2>次はワークだよ</h2>${work.length ? viewWorkList() : '<p class="note">きょうのワークの予定はまだ入っていないよ。</p>'}</section>
+      <section class="card work-next"><h2>きょうのワーク</h2>${work.length ? viewWorkList() : '<p class="note">きょうのワークの予定はまだ入っていないよ。</p>'}</section>
+      ${viewOptionalWork()}
       <div class="end">${backLink}</div>`;
   }
-  const viewWorkList = () => `<ul class="work-list">${workItems().map((w, i) => `<li class="${run.work.done[i] ? 'is-done' : ''}">
+  const viewWorkList = (optional = false) => `<ul class="work-list">${workItems().map((w, i) => ({ w, i })).filter(({ w }) => !!w.optional === optional).map(({ w, i }) => `<li class="${run.work.done[i] ? 'is-done' : ''}">
       <div><strong>${esc(w.subject)} ${esc(w.name || '')}</strong><span>${esc(w.pages || '')}・目標 ${esc(w.minutes || 20)}分</span></div>
       ${run.work.done[i] ? '<em>おわり ✓</em>' : `<button class="go small" data-work="${i}">タイマー</button>`}</li>`).join('')}</ul>`;
+
+  function viewOptionalWork() {
+    const n = workItems().filter(w => w.optional).length;
+    return n ? `<details class="card work-next optional-work"><summary>余裕があれば（${n}つ）</summary>${viewWorkList(true)}</details>` : '';
+  }
 
   function viewWork() {
     const w = workItems()[run.work.i], over = workLeft() < 0;
@@ -503,7 +511,7 @@
   }
 
   function viewFinished() {
-    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうのセット、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section>${viewLater()}<div class="end">${backLink}</div>`;
+    return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうの目標、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section>${viewLater()}${viewOptionalWork()}<div class="end">${backLink}</div>`;
   }
 
   function render(animate = false) {
@@ -580,7 +588,7 @@
     if (go === 'workdone') {
       run.work.done[run.work.i] = true; run.work.i = null; run.phase = 'done';
       logDay({ work: workItems().map((_, i) => !!run.work.done[i]) });
-      if (kesaDoneToday() && workItems().every((_, i) => run.work.done[i])) run.phase = 'finished';
+      if (kesaDoneToday() && requiredWorkDone()) run.phase = 'finished';
       save(); keepAwake(false); return render();
     }
   });

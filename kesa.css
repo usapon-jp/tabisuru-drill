@@ -150,3 +150,6 @@ img{display:block;max-width:100%}
 .subject-tabs li button{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .subject-tabs li button:focus-visible{outline:2px solid var(--ink)}
 .subject-badge{position:absolute;top:-7px;right:-2px;min-width:17px;height:17px;padding:0 3px;display:grid;place-items:center;background:#975b3e;color:#fff;border-radius:10px;font-size:10px;line-height:1}
+
+.optional-work>summary{font-weight:900;cursor:pointer;color:var(--ink2)}
+.optional-work[open]>summary{margin-bottom:10px}
