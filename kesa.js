@@ -240,7 +240,7 @@
     if (!correct && !run.wrong[k].includes(i)) run.wrong[k].push(i);
     save();
     withProfile(run.pid, (p) => J.answer(p, run.date, correct, sec().subj));
-    render();
+    render(true);
   }
   function next() {
     const k = sec().k, list = run.lists[k];
@@ -284,9 +284,13 @@
 
   const qTarget = (q) => Number(q?.t) || Number(dayPlan(run.date)?.target?.[sec().k]) || autoTarget(q || {}, sec().k);
   const qElapsed = () => Math.max(0, (run.paused ?? now()) - (run.qStart || run.start));
+  function questionClock(total, elapsed) {
+    const ms = Math.max(0, total * 1000 - elapsed);
+    return { value: clock(ms), pct: Math.min(100, 100 * ms / (total * 1000)), passed: elapsed > total * 1000 };
+  }
   const remaining = () => { const k = sec().k; return Math.max(0, run.lists[k].length - run.pos[k]) + (run.lap === k ? 0 : run.wrong[k].length); };
 
-  function viewQuestion() {
+  function viewQuestion(animate) {
     const s = sec(), q = current(), a = run.ans;
     if (!q) return '<p class="note">この教科の問題がまだないよ。「つぎの教科へ」で進もう。</p>';
     const k = s.k, n = (run.pos[k] % run.lists[k].length) + 1;
@@ -303,14 +307,25 @@
       body = a || run.shown ? `<p class="answer">こたえ <strong>${fmt(q.a)}</strong></p>${a ? '' : '<div class="self"><button class="big ok" data-self="1">○ できた</button><button class="big ng" data-self="0">× まだ</button></div>'}`
         : '<button class="big" data-go="show">こたえを見る</button>';
     }
+    const goal = qTarget(q), t = questionClock(goal, a ? a.took : qElapsed());
+    const quick = a?.correct && !t.passed;
+    const result = a ? (quick ? '✦ 時間内にクリア！' : t.passed ? '目安をすぎて回答' : '目安の時間内に回答') : '';
     const verdict = a ? `<p class="verdict ${a.correct ? 'is-ok' : 'is-ng'}">${a.correct ? '○ せいかい！' : '× おしい！'}</p>${q.e ? `<p class="explain">${fmt(q.e)}</p>` : ''}<button class="big go" data-go="next">つぎの問題</button>` : '';
     return `<article class="card q ${s.cls}">
-      <p class="qno">${run.lap === k ? 'もう一回 ' : ''}${n} / ${run.lists[k].length}${run.own[k] ? '' : '<span class="tag">練習</span>'}
-        <span class="qtime ${a && a.took > qTarget(q) * 1000 ? 'over' : ''}">めやす ${qTarget(q)}秒・<b id="qtime">${a ? clock(a.took) : clock(qElapsed())}</b></span></p>
+      <div class="q-heading">
+        <p class="qno">${run.lap === k ? 'もう一回 ' : ''}${n} / ${run.lists[k].length}${run.own[k] ? '' : '<span class="tag">練習</span>'}</p>
+        <div class="qtime${quick ? ' quick' : ''}${quick && animate ? ' sparkle' : ''}" id="qtime">
+          <div class="q-ring" aria-hidden="true" style="--q-left:${t.pct}%"><span>${a ? clock(a.took) : t.value}</span></div>
+          <div class="q-timecopy">
+            ${a ? `<strong>${result}</strong><small>めやす ${goal}秒・${clock(a.took)}で回答</small>` :
+              `<strong role="timer" aria-live="off">${t.passed ? '目安をすぎたよ' : 'あと ' + t.value}</strong><small>1問のめやす ${goal}秒</small>`}
+          </div>
+        </div>
+      </div>
       <h2 class="qtext">${fmt(q.q)}</h2>${body}${verdict}</article>`;
   }
 
-  function viewRun() {
+  function viewRun(animate) {
     const s = sec(), t = run.tally[run.sec];
     return `<header class="bar ${s.cls}">${dots()}
       <div class="timer-row"><div><p class="now-name">${s.name}</p><p class="score">${t.c}問せいかい・のこり${remaining()}問</p></div>
@@ -318,7 +333,7 @@
       <div class="track"><i id="fill" style="width:${Math.min(100, 100 * (1 - left() / run.len))}%"></i></div>
       <div class="tools"><button class="tool" data-go="pause">${run.paused ? '▶ つづける' : 'Ⅱ 一時停止'}</button><button class="tool" data-go="skip">つぎの教科へ ›</button></div></header>
       ${left() < 0 && !run.paused ? `<p class="note over-note">${run.test ? '1' : '10'}分たったよ。このまま最後までやってもいいし、「つぎの教科へ」で進んでもいいよ。</p>` : ''}
-      ${run.paused ? '<p class="note center">一時停止中</p>' : viewQuestion()}`;
+      ${run.paused ? '<p class="note center">一時停止中</p>' : viewQuestion(animate)}`;
   }
 
   function viewGap() {
@@ -369,11 +384,11 @@
     return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうのセット、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section><div class="end">${backLink}</div>`;
   }
 
-  function render() {
+  function render(animate = false) {
     if (run && run.date !== today() && !['run', 'work'].includes(run.phase)) run = null;
     const phase = run?.phase || 'ready';
     root.className = `phase-${phase}`;
-    root.innerHTML = phase === 'run' ? viewRun() : phase === 'gap' ? viewGap() : phase === 'done' ? viewDone()
+    root.innerHTML = phase === 'run' ? viewRun(animate) : phase === 'gap' ? viewGap() : phase === 'done' ? viewDone()
       : phase === 'work' ? viewWork() : phase === 'finished' ? viewFinished() : viewReady();
     root.querySelector('#typed')?.focus({ preventScroll: true });
     // 問題を出しているあいだだけ、下に指でメモ。問題が変わったら白紙に戻る。
@@ -389,7 +404,13 @@
       const el = document.getElementById('time'); if (el) { el.textContent = l < 0 ? '+' + clock(-l) : clock(l); el.classList.toggle('over', l < 0); }
       const f = document.getElementById('fill'); if (f) f.style.width = `${Math.min(100, 100 * (1 - l / run.len))}%`;
       const qt = document.getElementById('qtime');
-      if (qt && !run.ans) { const e = qElapsed(), q = current(); qt.textContent = clock(e); qt.parentElement.classList.toggle('over', q && e > qTarget(q) * 1000); }
+      if (qt && !run.ans && current()) {
+        const t = questionClock(qTarget(current()), qElapsed()), ring = qt.querySelector('.q-ring');
+        ring.style.setProperty('--q-left', `${t.pct}%`);
+        if (ring.firstElementChild.textContent !== t.value) ring.firstElementChild.textContent = t.value;
+        const line = qt.querySelector('strong'), label = t.passed ? '目安をすぎたよ' : 'あと ' + t.value;
+        if (line.textContent !== label) line.textContent = label;
+      }
       addStudy();
     } else if (run.phase === 'gap') {
       const s = 5 - Math.floor((now() - run.gapAt) / 1000);

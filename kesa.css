@@ -118,9 +118,17 @@ img{display:block;max-width:100%}
   background-image:linear-gradient(#f1e6d4 1px,transparent 1px),linear-gradient(90deg,#f1e6d4 1px,transparent 1px);background-size:40px 40px}
 
 /* 1問のめやす・10分たったとき */
-.qtime{margin-left:auto;font-size:13px;font-weight:700;color:var(--ink2);white-space:nowrap}
-.qtime b{font-variant-numeric:tabular-nums;color:var(--ink)}
-.qtime.over b{color:var(--ng)}
+.q-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.qtime{margin-left:auto;display:flex;align-items:center;gap:7px;padding:4px 8px 4px 4px;border-radius:28px;color:var(--ink)}
+.q-timecopy{display:grid;line-height:1.25;font-variant-numeric:tabular-nums}
+.q-timecopy strong{font-size:14px}
+.q-timecopy small{font-size:11px;color:var(--ink2)}
+.q-ring{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#5d9279 var(--q-left),#e8d6c3 0)}
+.q-ring span{display:grid;place-items:center;width:31px;height:31px;background:#fff9f1;border-radius:50%;font-variant-numeric:tabular-nums;font-size:11px;font-weight:900;color:#493727}
+.qtime.quick{background:#ecf5df;color:#346044}
+.qtime.sparkle{animation:quick-glow .63s ease-out both}
+@keyframes quick-glow{0%{box-shadow:0 0 0 0 #efbd60ac}65%,100%{box-shadow:0 0 0 10px #efbd6000}}
+@media(prefers-reduced-motion:reduce){.qtime.sparkle{animation:none}}
 .over-note{border-color:var(--line);background:#fff3d6}
 
 /* 分数は縦に */
