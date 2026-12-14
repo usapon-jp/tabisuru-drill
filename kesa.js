@@ -53,8 +53,8 @@
   ].map(([q, a]) => ({ q, a }));
   const R = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-  function calc() {
-    const t = R(0, 4);
+  function calc(includeFractions = true) {
+    const t = R(0, includeFractions ? 4 : 3);
     if (t === 0) { const a = R(12, 48), b = R(2, 9), c = R(3, 9), d = R(2, 6); return { q: `${a * d} ÷ ${d} − ${b} × ${c} ＋ ${c} ＝ ？`, n: String(a - b * c + c) }; }
     if (t === 1) { const a = R(11, 49) / 10, b = R(2, 9) / 10; return { q: `${a} × ${b} ＝ ？`, n: String(Math.round(a * b * 1000) / 1000) }; }
     if (t === 2) { const b = R(2, 8) / 100, ans = R(3, 40); return { q: `${Math.round(b * ans * 1000) / 1000} ÷ ${b} ＝ ？`, n: String(ans) }; }
@@ -64,12 +64,77 @@
     const whole = Math.floor(num / den), rest = num % den;
     return { q: `${p}/${q} ＋ ${r}/${s} ＝ ？`, a: rest === 0 ? String(whole) : whole ? `${whole}と${rest}/${den}` : `${rest}/${den}`, e: '分母をそろえてからたして、約分しよう。' };
   }
+
+  // 12/14〜12/27（日本時間）の新しい回は、小さい分数で四則の手順を思い出す問題を各2問ずつ。
+  // 各教科の問題の並びと同じように、新しい回を作るときに決めて保存する。
+  const BASIC_FRACTIONS = [
+    ['＋', '分母がちがったら、まず通分しよう。分母をそろえたら、分子どうしをたすよ。',
+      [
+        [1,9,2,9], [1,2,3,8], [1,10,2,5], [1,2,1,10],
+        [1,10,3,5], [1,8,3,4], [1,4,1,8], [1,3,4,9],
+        [4,9,4,9], [2,5,3,5], [1,8,3,8], [1,2,3,10],
+        [1,3,5,9], [1,5,1,10], [1,10,4,5], [1,9,4,9],
+        [1,4,5,8], [3,8,5,8], [1,6,5,6], [1,6,1,6],
+        [2,3,2,9], [2,5,2,5], [3,10,3,10], [1,2,1,6],
+        [4,9,5,9], [2,5,3,10], [1,2,2,5], [2,9,4,9]
+      ]],
+    ['−', '分母がちがったら、まず通分しよう。分母をそろえたら、前の分子から後ろの分子をひくよ。',
+      [
+        [1,2,1,6], [1,2,1,3], [4,5,1,2], [5,6,1,2],
+        [5,6,1,3], [2,9,1,9], [3,4,1,8], [5,8,3,8],
+        [1,2,2,5], [5,6,1,6], [1,2,1,5], [2,3,1,6],
+        [2,3,1,9], [3,5,3,10], [1,2,3,10], [1,2,3,8],
+        [2,5,1,5], [1,3,1,9], [3,5,1,10], [1,2,1,10],
+        [3,4,3,8], [4,9,2,9], [4,5,1,10], [3,4,1,4],
+        [4,5,1,5], [1,5,1,10], [1,2,1,8], [2,3,1,3]
+      ]],
+    ['×', '分子どうし、分母どうしをかけよう。かける前に、分子と分母を約分してもいいよ。',
+      [
+        [2,9,3,4], [3,4,4,9], [1,3,3,4], [1,4,4,5],
+        [1,4,4,9], [2,3,3,5], [3,10,5,6], [3,8,4,9],
+        [4,5,5,8], [3,5,5,9], [1,3,3,8], [1,6,3,5],
+        [1,6,2,3], [1,2,2,3], [2,3,5,6], [3,8,4,5],
+        [2,3,3,4], [2,3,3,8], [3,4,4,5], [2,3,3,10],
+        [3,5,5,6], [2,5,5,9], [1,2,4,9], [1,5,5,8],
+        [2,5,5,6], [1,5,5,9], [4,5,5,9], [1,5,5,6]
+      ]],
+    ['÷', 'わる数だけ、分子と分母をひっくり返そう。それから、かけ算に変えるよ。',
+      [
+        [1,9,4,9], [1,4,1,2], [1,10,4,5], [1,6,4,9],
+        [3,8,5,8], [5,9,2,3], [1,8,5,8], [1,4,5,8],
+        [1,4,3,4], [4,9,5,9], [1,10,3,10], [2,5,3,5],
+        [5,9,5,8], [1,6,1,2], [1,10,1,4], [3,8,3,5],
+        [1,3,1,6], [1,5,4,5], [1,3,5,9], [1,9,2,9],
+        [4,9,2,3], [3,4,3,8], [4,9,2,9], [2,9,5,9],
+        [2,9,2,5], [2,5,1,5], [1,2,3,4], [1,10,1,5]
+      ]]
+  ];
+  const FRACTION_START_JST = Date.UTC(2026, 11, 13, 15); // 2026-12-14 00:00 JST
+  const FRACTION_DAYS = 14;
+  function dailyFractions() {
+    const day = Math.floor((now() - FRACTION_START_JST) / 86400000), count = BASIC_FRACTIONS.length;
+    if (day < 0 || day >= FRACTION_DAYS) return [];
+    return Array.from({ length: 2 * count }, (_, slot) => {
+      const [op, hint, examples] = BASIC_FRACTIONS[(day + slot) % count];
+      const [a, b, c, d] = examples[2 * day + Math.floor(slot / count)];
+      const num = op === '×' ? a * c : op === '÷' ? a * d : a * d + (op === '＋' ? 1 : -1) * c * b;
+      const den = op === '÷' ? b * c : b * d;
+      const g = gcd(num, den);
+      return { q: `${a}/${b} ${op} ${c}/${d} ＝ ？`, a: den === g ? String(num / g) : `${num / g}/${den / g}`, t: 30, hint };
+    });
+  }
+  function mixFractions(list, fractions) {
+    if (!fractions.length) return list;
+    const mixed = list.slice();
+    fractions.forEach((q, i) => mixed.splice(Math.min(mixed.length, i * 2 + 1), 0, q));
+    return mixed;
+  }
   function bank(s) {
     return shuffle((window.PD_QUESTIONS || []).filter((q) => q.s === s && q.lv >= 1 && Array.isArray(q.c) && !q.img && !q.svg && typeof q.a === 'number')).slice(0, 30)
       .map((q) => ({ q: q.q, c: q.c, k: q.a, e: q.e }));
   }
   // 日付のない宿題範囲の問題（pool）。前回の続きから、めやすの合計が10分になるまで出す。同じ日は同じ問題。
-  function fromPool(key, sec) {
+  function fromPool(key, sec, budget) {
     const pool = plan.pool?.[sec.k];
     if (!Array.isArray(pool) || !pool.length) return null;
     const st = read(POOL) || {};
@@ -78,22 +143,40 @@
     const list = []; let sum = 0;
     for (let i = 0; i < pool.length; i++) {
       const q = pool[(at.at + i) % pool.length], t = Number(q.t) || autoTarget(q, sec.k);
-      if (list.length && sum + t > 600) break;
+      if (list.length && sum + t > budget) break;
       list.push(q); sum += t;
     }
     at.n = list.length; st[sec.k] = at; write(POOL, st);
     return list;
   }
   function questionsFor(key, sec) {
+    const fractions = sec.k === 'keisan' ? dailyFractions() : [];
+    const prepare = (list, own) => ({ list: mixFractions(list, fractions), own });
     const own = dayPlan(key)?.sets?.[sec.k];
-    if (Array.isArray(own) && own.length) return { list: own, own: true };
-    const pooled = fromPool(key, sec);
-    if (pooled) return { list: pooled, own: true };
+    if (Array.isArray(own) && own.length) return prepare(own, true);
+    // 追加の分数問題は10分の中に入れ、宿題プールの残りは翌日に続ける。
+    const budget = SEC_MS / 1000 - fractions.reduce((sum, q) => sum + q.t, 0);
+    const pooled = fromPool(key, sec, budget);
+    if (pooled) return prepare(pooled, true);
     // 練習問題は、めやすどおりなら10分で終わる数だけ
-    const fit = (list) => { let sum = 0; return list.filter((q) => (sum += autoTarget(q, sec.k)) <= 600); };
-    if (sec.k === 'kanji') return { list: fit(shuffle(KANJI)), own: false };
-    if (sec.k === 'keisan') return { list: fit(Array.from({ length: 30 }, calc)), own: false };
-    return { list: fit(bank(sec.k === 'rika' ? 'sci' : 'soc')), own: false };
+    const fit = (list) => { let sum = 0; return list.filter((q) => (sum += autoTarget(q, sec.k)) <= budget); };
+    if (sec.k === 'kanji') return prepare(fit(shuffle(KANJI)), false);
+    if (sec.k === 'keisan') return prepare(fit(Array.from({ length: 30 }, () => calc(!fractions.length))), false);
+    return prepare(fit(bank(sec.k === 'rika' ? 'sci' : 'soc')), false);
+  }
+
+  // 社会・理科だけ、作成済みのまちがいの選択肢が3つある一問一答を4択にする。
+  // 新しい回の問題をそろえる時だけ実行。途中の回や、やり直しでは保存した並びをそのまま使う。
+  function prepareQuestion(q, key) {
+    if (!['shakai', 'rika'].includes(key) || q.written === true || q.c != null || q.n != null || typeof q.a !== 'string' || !q.a.trim()) return q;
+    const { distractors, choiceAnswer, ...base } = q;
+    if (!Array.isArray(distractors) || distractors.length !== 3) return q;
+    const right = choiceAnswer ?? q.a;
+    const options = [right, ...distractors];
+    if (options.some(choice => typeof choice !== 'string' || !choice.trim()) ||
+        new Set(options.map(norm)).size !== 4) return q;
+    const c = shuffle(options.map(choice => choice.trim()));
+    return { ...base, c, k: c.indexOf(right.trim()) };
   }
 
   // ---- プロフィール（たびするドリルの保存場所に、手帳の数だけ書き足す）----
@@ -131,7 +214,11 @@
       coinsBefore: day ? J.dayCoins(key, day) : 0, sealBefore: day ? J.hasSeal(day) : false,
       studyAt: 0, work: { i: null, start: 0, paused: null, done: [] }
     };
-    for (const sec of SECS) { const { list, own } = questionsFor(key, sec); run.lists[sec.k] = list; run.own[sec.k] = own; run.pos[sec.k] = 0; run.wrong[sec.k] = []; }
+    for (const sec of SECS) {
+      const { list, own } = questionsFor(key, sec);
+      run.lists[sec.k] = list.map(q => prepareQuestion(q, sec.k));
+      run.own[sec.k] = own; run.pos[sec.k] = 0; run.wrong[sec.k] = [];
+    }
     save();
   }
 
@@ -520,6 +607,8 @@
       body = a || run.shown ? `<p class="answer">こたえ <strong>${fmt(q.a)}</strong></p>${a ? '' : '<div class="self"><button class="big ok" data-self="1">○ できた</button><button class="big ng" data-self="0">× まだ</button></div>'}`
         : '<button class="big" data-go="show">こたえを見る</button>';
     }
+    const hint = q.hint && !a && !run.shown
+      ? `<details class="note question-hint"><summary>ヒント</summary><p>${fmt(q.hint)}</p></details>` : '';
     const goal = qTarget(q), t = questionClock(goal, a ? a.took : qElapsed());
     const quick = a?.correct && !t.passed;
     const result = a ? (quick ? '✦ 時間内にクリア！' : t.passed ? '目安をすぎて回答' : '目安の時間内に回答') : '';
@@ -535,7 +624,7 @@
           </div>
         </div>
       </div>
-      <h2 class="qtext">${fmt(q.q)}</h2>${body}${verdict}</article>`;
+      <h2 class="qtext">${fmt(q.q)}</h2>${hint}${body}${verdict}</article>`;
   }
 
   function viewRun(animate) {

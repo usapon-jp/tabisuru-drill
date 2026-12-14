@@ -63,6 +63,8 @@ img{display:block;max-width:100%}
 .qno{margin:0;font-weight:700;color:var(--ink2);font-size:14px;display:flex;gap:8px;align-items:center}
 .tag{background:var(--shade);border-radius:999px;padding:0 10px;font-size:12px}
 .qtext{margin:0;font-size:clamp(21px,6vw,26px);line-height:1.45;font-weight:900}
+.question-hint summary{cursor:pointer}
+.question-hint p{margin:6px 0 0}
 .choices{display:grid;gap:8px}
 .choice{min-height:56px;text-align:left;padding:10px 16px;border:2px solid var(--line);border-radius:16px;background:#fff;font-weight:700;font-size:18px}
 .choice.right{background:#cfeed8;border-color:var(--ok)}
