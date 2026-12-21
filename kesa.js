@@ -1,4 +1,5 @@
 // けさの40分：漢字→計算→社会→理科を10分ずつ。おわったら、その日のワークを目標時間のタイマーで。
+// 車モード（?go=car）：社会・理科・漢字の読みと選ぶ問題だけを、問題の数で区切って続きから。計算と書く漢字は朝に残す。
 // 問題とワークの予定は kesa-plan.json（宿題範囲の写真から作る）。写真がまだの日は練習問題で進める。
 // ご褒美は、たびするドリルのいつものプロフィール（たびの手帳・コイン・クエストシール）に入る。
 // ミッケのおへや（同じ usapon-jp.github.io）の受験生モードは、kesa-log-v1 を読んで、できた日に印をつける。
@@ -140,14 +141,22 @@
     const st = read(POOL) || {};
     let at = st[sec.k] || { at: 0 };
     if (at.date !== key) at = { at: at.date ? (at.at + (at.n || 0)) % pool.length : 0, date: key, n: 0 };
-    const list = []; let sum = 0;
-    for (let i = 0; i < pool.length; i++) {
-      const q = pool[(at.at + i) % pool.length], t = Number(q.t) || autoTarget(q, sec.k);
-      if (list.length && sum + t > budget) break;
-      list.push(q); sum += t;
-    }
-    at.n = list.length; st[sec.k] = at; write(POOL, st);
-    return list;
+    // 車モードで解いた問題は、朝にもう一度出さない（とばした分も n に入れて、翌日はその先から）。
+    const pick = (skip) => {
+      const list = []; let sum = 0, span = 0;
+      for (let i = 0; i < pool.length; i++) {
+        const q = pool[(at.at + i) % pool.length];
+        if (skip.has(q.q)) continue;
+        const t = Number(q.t) || autoTarget(q, sec.k);
+        if (list.length && sum + t > budget) break;
+        list.push(q); sum += t; span = i + 1;
+      }
+      return { list, span };
+    };
+    let got = pick(carDone(sec.k));
+    if (!got.list.length) got = pick(new Set()); // ぜんぶ車で済んでいたら、続きの位置からふり返り
+    at.n = got.span; st[sec.k] = at; write(POOL, st);
+    return got.list;
   }
   function questionsFor(key, sec) {
     const fractions = sec.k === 'keisan' ? dailyFractions() : [];
@@ -177,6 +186,105 @@
         new Set(options.map(norm)).size !== 4) return q;
     const c = shuffle(options.map(choice => choice.trim()));
     return { ...base, c, k: c.indexOf(right.trim()) };
+  }
+
+  // ---- 車モード ----
+  // 書かずに答えられる社会・理科・漢字（読みと選ぶ問題）だけを、問題の数で区切って出す。計算は出さない。
+  // 朝の40分と同じ続きの位置（POOL）の先から出し、解いた問題は kesa-car-v1 に印をつける。朝はその問題をとばす。
+  // 正解数は kesa-car-v1 の log に入れ、朝の「40分✓」（kesa-log-v1）とは混ぜない。
+  const CAR = 'kesa-car-v1';
+  const CAR_SECS = [
+    { k: 'shakai', name: '社会', subj: 'soc', cls: 'c-shakai', size: 20 },
+    { k: 'rika', name: '理科', subj: 'sci', cls: 'c-rika', size: 10 },
+    { k: 'kanji', name: '漢字', subj: 'lang', cls: 'c-kanji', size: 15, sub: '読み・選ぶ問題だけ' }
+  ];
+  const WORK_SUBJ = { shakai: '社会', rika: '理科', kanji: '国語' };
+  let carOn = false;
+  const carState = () => { const v = read(CAR); return v && typeof v === 'object' ? v : {}; };
+  function carDone(k) { const list = carState().done?.[k]; return new Set(Array.isArray(list) ? list : []); }
+  const carOk = (q, k) => k !== 'kanji' || Array.isArray(q.c) || /読み/.test(String(q.q || ''));
+  const pageNo = (p) => { const m = String(p || '').match(/(\d+)\D*$/); return m ? Number(m[1]) : NaN; };
+  const carSec = (k) => CAR_SECS.find((c) => c.k === k);
+  // 朝の40分が次に出すはずの位置。車はここから先を出す。
+  function nextStart(k) {
+    const pool = plan.pool?.[k] || [], st = read(POOL)?.[k];
+    if (!pool.length || !st) return 0;
+    return Math.min(pool.length, (Number(st.at) || 0) + (Number(st.n) || 0));
+  }
+  // 予定：その教科のワークのページを、きょうまでの日でいちばん先まで。漢字は国語のワークのページ。
+  function plannedPage(k) {
+    const key = today();
+    let max = NaN;
+    for (const [d, day] of Object.entries(plan.days || {})) {
+      if (d > key) continue;
+      for (const w of day.work || []) if (w.subject === WORK_SUBJ[k]) { const n = pageNo(w.pages); if (n > max || !(max >= 0)) max = n; }
+    }
+    return max;
+  }
+  function carStatus(k) {
+    const pool = plan.pool?.[k] || [], start = nextStart(k), done = carDone(k), planned = plannedPage(k);
+    let left = 0, due = 0;
+    pool.forEach((q, i) => {
+      if (!carOk(q, k) || i < start || done.has(q.q)) return;
+      left++; if (pageNo(q.p) <= planned) due++;
+    });
+    return { left, due, planned };
+  }
+  const carCandidates = (k) => { const done = carDone(k); return (plan.pool?.[k] || []).slice(nextStart(k)).filter((q) => carOk(q, k) && !done.has(q.q)); };
+  const carCurrent = (set) => set ? (set.retry ? set.list[set.retry.queue[set.retry.pos]] : set.list[set.pos]) || null : null;
+  function carSave(fn) { const v = carState(); fn(v); write(CAR, v); render(); }
+  function carStart(k) {
+    const cs = carSec(k); if (!cs) return;
+    const list = carCandidates(k).slice(0, cs.size).map((q) => prepareQuestion(q, k));
+    carSave((v) => { v.set = list.length ? { k, list, pos: 0, ans: null, shown: false, tally: { a: 0, c: 0 }, wrong: [], retry: null } : null; });
+  }
+  function carAnswer(correct, pick) {
+    const v = carState(), set = v.set, q = carCurrent(set);
+    if (!q || set.ans) return;
+    set.ans = { correct, pick }; set.shown = false;
+    set.tally.a++; if (correct) set.tally.c++;
+    if (!set.retry) {
+      v.done ||= {};
+      const done = new Set(Array.isArray(v.done[set.k]) ? v.done[set.k] : []); done.add(q.q); v.done[set.k] = [...done];
+      if (!correct) set.wrong.push(set.pos);
+    }
+    v.log ||= {};
+    const day = (v.log[today()] ||= { a: 0, c: 0 }); day.a++; if (correct) day.c++;
+    const by = (day[set.k] ||= { a: 0, c: 0 }); by.a++; if (correct) by.c++;
+    write(CAR, v);
+    const subj = carSec(set.k).subj, key = today();
+    withProfile(defaultPid(), (p) => J.answer(p, key, correct, subj));
+    render();
+  }
+  function carNext() {
+    carSave((v) => {
+      const set = v.set; if (!set?.ans) return;
+      if (set.retry) set.retry.pos++; else set.pos++;
+      set.ans = null; set.shown = false;
+    });
+  }
+  function enterCar() {
+    carOn = true;
+    history.replaceState(null, '', location.pathname + '?go=car' + location.hash);
+    window.scrollTo?.(0, 0); render();
+  }
+  function exitCar() {
+    carOn = false;
+    history.replaceState(null, '', location.pathname + location.hash);
+    window.scrollTo?.(0, 0); render();
+  }
+  function carClick(b) {
+    const d = b.dataset, go = d.carGo, v = carState(), set = v.set;
+    if (d.carStart) return carStart(d.carStart);
+    if (d.carPick != null && set && Array.isArray(carCurrent(set)?.c)) { const i = Number(d.carPick); return carAnswer(i === carCurrent(set).k, i); }
+    if (d.carSelf != null) return carAnswer(d.carSelf === '1');
+    if (go === 'show') return carSave((s) => { if (s.set) s.set.shown = true; });
+    if (go === 'next') return carNext();
+    if (go === 'retry') return carSave((s) => { if (s.set?.wrong.length) { s.set.retry = { queue: s.set.wrong.slice(), pos: 0 }; s.set.wrong = []; s.set.ans = null; } });
+    if (go === 'pause') return carSave((s) => { if (s.set) s.set.paused = true; });
+    if (go === 'resume') return carSave((s) => { if (s.set) s.set.paused = false; });
+    if (go === 'home') return carSave((s) => { s.set = null; });
+    if (go === 'exit') return exitCar();
   }
 
   // ---- プロフィール（たびするドリルの保存場所に、手帳の数だけ書き足す）----
@@ -240,6 +348,7 @@
   function jumpIn() {
     const q = new URLSearchParams(location.search), go = q.get('go');
     if (!go) return;
+    if (go === 'car') { carOn = true; return; } // 車モードは ?go=car のまま（読みこみ直しても車モード）
     history.replaceState(null, '', location.pathname + location.hash);
     const live = run && run.date === today();
     if (live && ['run', 'gap', 'review'].includes(run.phase)) return; // とちゅうなら続きから
@@ -306,7 +415,7 @@
   let pageActive = true;
   const screenAwake = makeScreenAwake(navigator.wakeLock, () => Date.now(), paintScreenStatus);
   function timerRunning() {
-    return run?.phase === 'gap' || run?.phase === 'run' && !run.paused ||
+    return carOn || run?.phase === 'gap' || run?.phase === 'run' && !run.paused ||
       run?.phase === 'work' && !run.work.paused && Number.isSafeInteger(run.work.i) && !!workItems()[run.work.i];
   }
   function paintScreenStatus() {
@@ -575,7 +684,8 @@
       ${ids.length > 1 ? `<label class="who">きろくする人<select id="who">${ids.map((id) => `<option value="${esc(id)}" ${id === pid ? 'selected' : ''}>${esc(r.profiles[id].name || 'なまえなし')}</option>`).join('')}</select></label>`
         : ids.length ? '' : '<p class="note">たびするドリルでプロフィールを作ると、コインやシールももらえるよ。</p>'}
       ${testing ? `<label class="test"><input type="checkbox" id="fast" ${run?.test ? 'checked' : ''}> おためし（1つ1分、ワーク30秒）</label>` : ''}
-      <button class="big go" data-go="start" data-pid="${esc(pid || '')}">はじめる</button>`;
+      <button class="big go" data-go="start" data-pid="${esc(pid || '')}">はじめる</button>
+      ${carEntry()}`;
   }
 
   const qTarget = (q) => Number(q?.t) || Number(dayPlan(run.date)?.target?.[sec().k]) || autoTarget(q || {}, sec().k);
@@ -681,7 +791,7 @@
         <button class="big go" data-go="start" data-pid="${esc(run.pid || '')}">けさの40分をはじめる</button></section>
         ${work.length ? `<section class="card work-next"><h2>きょうのワーク</h2>${viewWorkList()}</section>` : ''}
         ${viewOptionalWork()}
-        <div class="end">${backLink}</div>`;
+        ${carEntry('car-end')}<div class="end">${backLink}</div>`;
     }
     return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}
       <h1>40分おつかれさま！</h1>
@@ -692,7 +802,7 @@
       ${viewLater()}
       <section class="card work-next"><h2>きょうのワーク</h2>${work.length ? viewWorkList() : '<p class="note">きょうのワークの予定はまだ入っていないよ。</p>'}</section>
       ${viewOptionalWork()}
-      <div class="end">${backLink}</div>`;
+      ${carEntry('car-end')}<div class="end">${backLink}</div>`;
   }
   const viewWorkList = (optional = false) => `<ul class="work-list">${workItems().map((w, i) => ({ w, i })).filter(({ w }) => !!w.optional === optional).map(({ w, i }) => `<li class="${run.work.done[i] ? 'is-done' : ''}">
       <div><strong>${esc(w.subject)} ${esc(w.name || '')}</strong><span>${esc(w.pages || '')}・目標 ${esc(w.minutes || 20)}分</span></div>
@@ -721,13 +831,79 @@
   function viewFinished() {
     return `${dots()}<section class="done">${haniwa('h_happy', 'wide')}<h1>きょうの目標、ぜんぶおわり！</h1><p class="sum">また明日の朝ね。</p></section>${viewLater()}
       ${workItems().some(w => !w.optional) ? `<details class="card work-next optional-work"><summary>できたワークを見直す</summary>${viewWorkList()}</details>` : ''}
-      ${viewOptionalWork()}<div class="end">${backLink}</div>`;
+      ${viewOptionalWork()}${carEntry('car-end')}<div class="end">${backLink}</div>`;
+  }
+
+  // ---- 車モードの画面 ----
+  const carEntry = (cls = '') => `<button type="button" class="big car-go ${cls}" data-go="car">🚗 車モード（書かずに解く）</button>`;
+  function viewCarHome(v) {
+    const set = v.set && carCurrent(v.set) ? v.set : null, day = v.log?.[today()];
+    const rows = CAR_SECS.map((cs) => {
+      const st = carStatus(cs.k), plannedText = st.planned >= 0 ? `p.${st.planned}` : '';
+      const lineA = !st.left ? 'ぜんぶできた！' : plannedText ? (st.due ? `予定（${plannedText}まで）に追いつくまで あと<b>${st.due}</b>問` : '予定に追いついた！') : '';
+      return `<li class="${cs.cls}">
+        <div class="car-sub"><strong>${cs.name}</strong>${cs.sub ? `<small>${cs.sub}</small>` : ''}</div>
+        <p class="car-left">${lineA ? `<span>${lineA}</span>` : ''}<small>のこり ${st.left}問</small></p>
+        ${st.left ? `<button type="button" class="big go car-start" data-car-start="${cs.k}">${Math.min(cs.size, st.left)}問やる</button>` : ''}
+      </li>`;
+    }).join('');
+    return `<header class="top"><button type="button" class="home-link" data-car-go="exit">けさの40分へ</button><p class="date">${dayLabel(today())}</p></header>
+      <section class="hero car-hero">
+        ${haniwa('h_travel', 'hero-img')}
+        <div><h1>車モード</h1><p class="lead">書かずに答えられる問題だけ。タップで答えよう。解いた問題は、朝の40分にはもう出ないよ。</p></div>
+      </section>
+      ${set ? `<button type="button" class="big go" data-car-go="resume">つづきから（${carSec(set.k).name} ${(set.retry ? set.retry.pos : set.pos) + 1}問目）</button>` : ''}
+      <ul class="car-list">${rows}</ul>
+      ${day?.a ? `<p class="note center">きょう車で ${day.a}問とけて、${day.c}問せいかい</p>` : ''}
+      <p class="note">計算と、書く漢字は、朝の40分に残してあるよ。</p>`;
+  }
+  function viewCarQuestion(set) {
+    const cs = carSec(set.k), q = carCurrent(set), a = set.ans;
+    const n = (set.retry ? set.retry.pos : set.pos) + 1, count = set.retry ? set.retry.queue.length : set.list.length;
+    let body;
+    if (Array.isArray(q.c)) {
+      body = `<div class="choices">${q.c.map((c, i) => {
+        const mark = a ? (i === q.k ? ' right' : i === a.pick ? ' wrong' : '') : '';
+        return `<button type="button" class="choice${mark}" data-car-pick="${i}" ${a ? 'disabled' : ''}>${fmt(c)}</button>`;
+      }).join('')}</div>`;
+    } else {
+      body = a || set.shown ? `<p class="answer">こたえ <strong>${fmt(q.a ?? q.n)}</strong></p>${a ? '' : '<div class="self"><button type="button" class="big ok" data-car-self="1">○ 言えた</button><button type="button" class="big ng" data-car-self="0">× まだ</button></div>'}`
+        : `<p class="note center">声に出して答えてから、こたえを見よう。</p><button type="button" class="big" data-car-go="show">こたえを見る</button>`;
+    }
+    const verdict = a ? `<p class="verdict ${a.correct ? 'is-ok' : 'is-ng'}">${a.correct ? '○ せいかい！' : '× おしい！'}</p>${q.e ? `<p class="explain">${fmt(q.e)}</p>` : ''}<button type="button" class="big go" data-car-go="next">つぎへ</button>` : '';
+    return `<header class="bar ${cs.cls}">
+      <div class="timer-row"><div><p class="now-name">🚗 ${cs.name}${set.retry ? '・もう一回' : ''}</p><p class="score">${set.tally.c}問せいかい</p></div><p class="time car-count">${n}<small> / ${count}</small></p></div>
+      <div class="tools">${screenStatus}<button type="button" class="tool" data-car-go="pause">やめる（続きはあとで）</button></div></header>
+      <article class="card q ${cs.cls}">${q.p ? `<p class="qno"><span class="tag">${esc(q.p)}</span></p>` : ''}<h2 class="qtext">${fmt(q.q)}</h2>${body}${verdict}</article>`;
+  }
+  function viewCarEnd(set) {
+    const cs = carSec(set.k), more = carCandidates(set.k).length;
+    const others = CAR_SECS.filter((c) => c.k !== set.k && carCandidates(c.k).length);
+    return `<section class="done">${haniwa('h_happy', 'wide')}
+      <h1>${cs.name}${set.retry ? 'のもう一回' : ` ${set.list.length}問`}おわり！</h1>
+      <p class="sum">${set.tally.a}問とけて、${set.tally.c}問せいかい</p>
+      ${!set.retry && set.wrong.length ? `<button type="button" class="big" data-car-go="retry">まちがえた${set.wrong.length}問をもう一回</button>` : ''}
+      ${more ? `<button type="button" class="big go" data-car-start="${cs.k}">もう1セット（${cs.name} ${Math.min(cs.size, more)}問）</button>` : `<p class="note center">${cs.name}は、いまある問題ぜんぶできた！</p>`}
+      ${others.map((c) => `<button type="button" class="big car-other ${c.cls}" data-car-start="${c.k}">${c.name}を ${Math.min(c.size, carCandidates(c.k).length)}問</button>`).join('')}
+      <button type="button" class="tool" data-car-go="home">車モードのはじめへ</button></section>`;
+  }
+  function viewCar() {
+    const v = carState(), set = v.set;
+    if (set && !set.paused && set.list?.length) return carCurrent(set) ? viewCarQuestion(set) : viewCarEnd(set);
+    return viewCarHome(v);
   }
 
   function render(animate = false) {
     if (run && run.date !== today() && !['run', 'work'].includes(run.phase)) run = null;
-    const phase = run?.phase || 'ready';
     endScreenPress();
+    if (carOn) {
+      root.className = 'phase-car';
+      root.innerHTML = viewCar();
+      window.KesaMemo?.hide();
+      syncScreen();
+      return;
+    }
+    const phase = run?.phase || 'ready';
     root.className = `phase-${phase}`;
     root.innerHTML = phase === 'run' ? viewRun(animate) : phase === 'gap' ? viewGap() : phase === 'review' ? viewReview() : phase === 'done' ? viewDone()
       : phase === 'work' ? viewWork() : phase === 'finished' ? viewFinished() : viewReady();
@@ -740,7 +916,7 @@
 
   function tick() {
     if (!document.hidden) syncScreen();
-    if (!run) return;
+    if (!run || carOn) return;
     if (run.phase === 'run' && !run.paused) {
       const l = left();
       if (!run.extra && l <= 0 && (!run.rang || !run.completed?.[sec().k])) {
@@ -775,7 +951,9 @@
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.classList.contains('screen-icon')) return;
     unlockAudio();
+    if (carOn) return carClick(b);
     const go = b.dataset.go;
+    if (go === 'car') return enterCar();
     if (go === 'start') {
       const pid = document.getElementById('who')?.value || b.dataset.pid || null;
       return startKesa(pid, testing && (document.getElementById('fast')?.checked ?? run?.test));
