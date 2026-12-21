@@ -281,7 +281,11 @@
     if (go === 'show') return carSave((s) => { if (s.set) s.set.shown = true; });
     if (go === 'next') return carNext();
     if (go === 'retry') return carSave((s) => { if (s.set?.wrong.length) { s.set.retry = { queue: s.set.wrong.slice(), pos: 0 }; s.set.wrong = []; s.set.ans = null; } });
-    if (go === 'pause') return carSave((s) => { if (s.set) s.set.paused = true; });
+    if (go === 'pause') return carSave((s) => {
+      const set = s.set; if (!set) return;
+      if (set.ans) { if (set.retry) set.retry.pos++; else set.pos++; set.ans = null; } // 答えた問題は済みにしてから止める
+      set.shown = false; set.paused = true;
+    });
     if (go === 'resume') return carSave((s) => { if (s.set) s.set.paused = false; });
     if (go === 'home') return carSave((s) => { s.set = null; });
     if (go === 'exit') return exitCar();
